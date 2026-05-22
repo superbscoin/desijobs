@@ -117,7 +117,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           {/* Dynamic Search Heading */}
           <div className="mb-6">
             <h1 className="text-2xl md:text-3xl font-extrabold font-display text-gray-900 tracking-tight">
-              {query ? `Search results for &quot;${query}&quot;` : ""}
+              {query ? `Search results for "${query}"` : ""}
               {!query && selectedCityName && selectedIndustryName ? `${selectedIndustryName} Jobs in ${selectedCityName}` : ""}
               {!query && selectedCityName && !selectedIndustryName ? `Jobs in ${selectedCityName}` : ""}
               {!query && !selectedCityName && selectedIndustryName ? `${selectedIndustryName} Jobs in India` : ""}

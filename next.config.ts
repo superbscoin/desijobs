@@ -8,7 +8,22 @@ const withPWA = withPWAInit({
 });
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return [
+      {
+        source: '/jobs/in-:city',
+        destination: '/jobs/city/:city',
+      },
+      {
+        source: '/jobs/in-:city/:industry',
+        destination: '/jobs/city/:city/:industry',
+      },
+      {
+        source: '/jobs/:role-jobs',
+        destination: '/jobs/role/:role',
+      }
+    ]
+  }
 };
 
 export default withPWA(nextConfig);
