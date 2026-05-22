@@ -1,65 +1,316 @@
+import React from "react";
+import { Metadata } from "next";
+import Link from "next/link";
 import Image from "next/image";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import JobCard from "@/components/jobs/JobCard";
+import LocationSelector from "@/components/jobs/LocationSelector";
+import AdBanner from "@/components/ads/AdBanner";
+import { createClient } from "@/lib/supabase/server";
+import { 
+  Search, MapPin, ShieldCheck, 
+  PlusCircle, Zap, Star, 
+  ArrowRight, Landmark, Users, 
+  MessageSquare, Briefcase, Award 
+} from "lucide-react";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "DesiJobs.in | 100% Free Mobile-First Job Portal for India",
+  description: "Find local verified jobs in Delhi NCR, Mumbai, Bengaluru, Pune & Chennai. Search telecaller, delivery, driver, office boy, and mechanical vacancies with zero fees.",
+};
+
+export default async function HomePage() {
+  const supabase = createClient();
+
+  // Fetch all cities in parallel for typeahead autocomplete
+  const { data: dbAllCities } = await supabase
+    .from("cities")
+    .select("*")
+    .order("name");
+
+  const allCities = dbAllCities || [];
+
+  // Filter popular cities in-memory to save SQL query overhead
+  const popularCitySlugs = ["delhi-ncr", "mumbai", "bengaluru", "pune", "hyderabad", "chennai"];
+  const popularCities = allCities.filter((c) => popularCitySlugs.includes(c.slug));
+
+  // Fetch 4 latest urgent/active vacancies
+  const { data: dbJobs } = await supabase
+    .from("jobs")
+    .select(`
+      *,
+      cities (*),
+      companies (company_name, logo_url, is_verified)
+    `)
+    .eq("status", "active")
+    .order("is_urgent", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(4);
+
+  const jobsList = dbJobs || [];
+
+  // Fetch total job counts (approximate helper)
+  const { count: activeJobsCount } = await supabase
+    .from("jobs")
+    .select("*", { count: "estimated", head: true })
+    .eq("status", "active");
+
+  const popularIndustries = [
+    { name: "Telecalling & BPO", icon: "📞", slug: "telecalling-bpo", count: "1,200+ Vacancies" },
+    { name: "Delivery Partner", icon: "🛵", slug: "delivery-partner", count: "850+ Vacancies" },
+    { name: "Driver / Logistics", icon: "🚗", slug: "driver-logistics", count: "400+ Vacancies" },
+    { name: "Office Assistant", icon: "💼", slug: "office-assistant", count: "950+ Vacancies" },
+    { name: "Manufacturing / ITI", icon: "⚙️", slug: "manufacturing-iti", count: "650+ Vacancies" },
+    { name: "Sales & Field Agent", icon: "📈", slug: "sales-field-agent", count: "1,100+ Vacancies" },
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <Navbar />
+      <main className="flex-1 bg-surface font-sans">
+        
+        {/* HERO SECTION: Ultra premium gradient look */}
+        <section className="relative overflow-hidden bg-gradient-to-b from-brand-50/70 via-white to-surface pt-16 pb-20">
+          <div className="absolute top-0 right-0 h-96 w-96 bg-brand-200/20 rounded-full blur-3xl -mr-20 -mt-20"></div>
+          
+          <div className="container mx-auto px-4 max-w-7xl relative">
+            <div className="text-center max-w-4xl mx-auto space-y-6">
+              
+              {/* Badge promotion */}
+              <div className="inline-flex items-center gap-1.5 bg-brand-50 border border-brand-100 rounded-2xl px-3.5 py-1 text-[11px] font-bold text-brand-700 mx-auto shadow-xs">
+                <Zap className="h-3.5 w-3.5 fill-brand-600 text-brand-600 animate-bounce" />
+                <span>100% Free Mobile-First Vernacular Hiring</span>
+              </div>
+
+              {/* Title */}
+              <h1 className="text-4xl md:text-6xl font-black text-gray-900 tracking-tight leading-none font-display">
+                Find Local Jobs In Your <span className="text-brand-600">Preferred Language</span>
+              </h1>
+              
+              <p className="text-sm md:text-base text-gray-500 max-w-2xl mx-auto font-medium leading-relaxed">
+                Connect directly with verified local hiring recruiters on phone or WhatsApp. Zero registration fees. Zero documentation charge. 100% safe.
+              </p>
+
+              {/* Progressive enhanced search box */}
+              <div className="max-w-2xl mx-auto bg-white border border-gray-200 rounded-3xl p-3 shadow-xl shadow-brand-950/5 mt-4">
+                <form action="/jobs" method="GET" className="flex flex-col sm:flex-row gap-3">
+                  <div className="flex-1 flex items-center gap-2 px-3 py-2 border-b sm:border-b-0 sm:border-r border-gray-150">
+                    <Search className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                    <input
+                      type="text"
+                      name="q"
+                      placeholder="Role (e.g. Telecaller, Driver, Office boy)..."
+                      className="block w-full text-xs font-semibold text-gray-800 placeholder-gray-400 focus:outline-hidden"
+                    />
+                  </div>
+
+                  <div className="flex-1 flex items-center px-1 py-1">
+                    <LocationSelector cities={allCities} />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-6 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-brand-500/10 shrink-0"
+                  >
+                    <span>Search Vacancies</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </form>
+              </div>
+
+              {/* Metro Links */}
+              <div className="pt-4 space-y-2">
+                <span className="text-[10px] text-gray-400 font-extrabold uppercase tracking-wider block">Popular Local SEO Search Sectors</span>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {popularCities.map((city) => (
+                    <Link
+                      key={city.id}
+                      href={`/jobs/in-${city.slug}`}
+                      className="bg-white hover:bg-brand-50 border border-gray-200 hover:border-brand-300 text-xs font-bold text-gray-600 hover:text-brand-700 px-4 py-2 rounded-xl transition-all shadow-xs"
+                    >
+                      Jobs in {city.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        {/* METRICS ROW */}
+        <section className="bg-white border-y border-gray-100 py-8">
+          <div className="container mx-auto px-4 max-w-7xl">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+              <div className="space-y-1">
+                <span className="text-3xl font-black text-brand-600 block">15,000+</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Live Verified Jobs</span>
+              </div>
+              <div className="space-y-1 border-l border-gray-100">
+                <span className="text-3xl font-black text-gray-900 block">₹0</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Candidate Fee Required</span>
+              </div>
+              <div className="space-y-1 border-l border-gray-100">
+                <span className="text-3xl font-black text-gray-900 block">2 Mins</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Instant Employer Post</span>
+              </div>
+              <div className="space-y-1 border-l border-gray-100">
+                <span className="text-3xl font-black text-brand-600 block">Vernacular</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Hindi & Local Matches</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* POPULAR INDUSTRIES SECTION */}
+        <section className="py-16">
+          <div className="container mx-auto px-4 max-w-7xl">
+            <div className="text-center max-w-xl mx-auto space-y-2 mb-10">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight font-display">
+                Browse Vacancies by Sector
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-400 font-medium leading-relaxed">
+                Choose popular vernacular categories and match hiring openings instantly.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {popularIndustries.map((ind) => (
+                <Link
+                  href={`/jobs?query=${encodeURIComponent(ind.name.split(" ")[0])}`}
+                  key={ind.slug}
+                  className="group bg-white border border-gray-200/50 hover:border-brand-200 p-5 rounded-2xl text-center hover:bg-brand-50/10 shadow-xs hover:shadow-md hover:shadow-brand-500/5 transition-all cursor-pointer"
+                >
+                  <span className="text-3xl block mb-3 filter drop-shadow-xs group-hover:scale-110 transition-transform duration-200">{ind.icon}</span>
+                  <h4 className="font-extrabold text-xs text-gray-800 leading-snug font-display group-hover:text-brand-600 transition-colors">{ind.name}</h4>
+                  <span className="block text-[9px] text-gray-400 font-bold mt-1.5">{ind.count}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* LATEST VACANCIES */}
+        <section className="bg-white py-16 border-y border-gray-100">
+          <div className="container mx-auto px-4 max-w-7xl">
+            
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight font-display">
+                  Urgent Vacancies Live Today
+                </h2>
+                <p className="text-xs sm:text-sm text-gray-400 font-medium mt-1">
+                  Latest openings. Contact recruiter directly on WhatsApp or phone.
+                </p>
+              </div>
+
+              <Link
+                href="/jobs"
+                className="text-xs text-brand-600 font-bold hover:text-brand-700 flex items-center gap-1 group shrink-0"
+              >
+                <span>View all listings</span>
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
+              {jobsList.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+
+            <AdBanner placement="dashboard_bottom" />
+          </div>
+        </section>
+
+        {/* SCAM GUARD WARNING BLOCK */}
+        <section className="py-16">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="bg-gradient-to-br from-emerald-600 to-teal-500 rounded-3xl p-6 sm:p-10 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center gap-8">
+              
+              <div className="absolute top-0 right-0 h-48 w-48 bg-white/5 rounded-full -mr-10 -mt-10"></div>
+              
+              <div className="p-4 bg-white/10 rounded-2xl shrink-0 text-4xl">
+                🛡️
+              </div>
+
+              <div className="space-y-3 text-center md:text-left flex-1 min-w-0">
+                <div className="inline-flex items-center gap-1 bg-white/15 rounded-lg px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                  <ShieldCheck className="h-3 w-3" /> Candidate Trust Guide
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black font-display tracking-tight leading-snug">
+                  DesiJobs.in is 100% Free! Never Pay Any Recruiter.
+                </h3>
+                <p className="text-xs sm:text-sm text-emerald-100 leading-relaxed font-semibold">
+                  We verify employers and run automated checks. Beware of recruiters asking for **laptop security charges, document verification charges, registration fees, or uniform deposit money.** Report any suspicious requests instantly to keep the portal safe!
+                </p>
+              </div>
+
+              <div className="shrink-0">
+                <Link
+                  href="/jobs"
+                  className="bg-white hover:bg-emerald-50 text-emerald-800 font-extrabold py-3 px-6 rounded-2xl text-xs inline-block shadow-md transition-all whitespace-nowrap"
+                >
+                  Start Safe Search
+                </Link>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        {/* DUAL CTA PANEL */}
+        <section className="py-8 bg-gray-50 border-t border-gray-100">
+          <div className="container mx-auto px-4 max-w-7xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              
+              {/* Seeker CTA */}
+              <div className="bg-white border border-gray-200/50 p-8 rounded-3xl space-y-4 shadow-sm flex flex-col justify-between">
+                <div className="space-y-2">
+                  <span className="text-3xl block">👤</span>
+                  <h3 className="text-lg font-extrabold text-gray-900 font-display">Are you looking for a Job?</h3>
+                  <p className="text-xs text-gray-500 leading-relaxed font-medium">
+                    Create your free vernacular bio profile, upload your resume, select your preferred location, and reveal recruiter phone contacts directly!
+                  </p>
+                </div>
+                <div className="pt-2">
+                  <Link
+                    href="/register"
+                    className="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-5 rounded-xl text-xs inline-flex items-center gap-1.5 transition-all shadow-sm shadow-brand-500/5"
+                  >
+                    <span>Register as Seeker</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Employer CTA */}
+              <div className="bg-white border border-gray-200/50 p-8 rounded-3xl space-y-4 shadow-sm flex flex-col justify-between">
+                <div className="space-y-2">
+                  <span className="text-3xl block">📢</span>
+                  <h3 className="text-lg font-extrabold text-gray-900 font-display">Are you looking to Hire?</h3>
+                  <p className="text-xs text-gray-500 leading-relaxed font-medium">
+                    Post free hiring ads in 2 minutes. Reach millions of local, bilingual, and vernacular candidates in Delhi, Bangalore, Mumbai & more.
+                  </p>
+                </div>
+                <div className="pt-2">
+                  <Link
+                    href="/post-job"
+                    className="bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-5 rounded-xl text-xs inline-flex items-center gap-1.5 transition-all shadow-sm"
+                  >
+                    <span>Post Free Job Ad</span>
+                    <PlusCircle className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
       </main>
-    </div>
+      <Footer />
+    </>
   );
 }
