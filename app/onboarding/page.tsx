@@ -79,40 +79,53 @@ export default function OnboardingPage() {
   // Check auth and existing record
   useEffect(() => {
     const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
+      try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) {
+          toast({
+            title: "Access Denied",
+            description: "Please sign in to access onboarding.",
+            variant: "destructive",
+          });
+          router.push("/login");
+          return;
+        }
+
+        setAuthUserId(session.user.id);
+        setAuthUserEmail(session.user.email || null);
+
+        // Fetch static/seed lists
+        const [citiesRes, skillsRes, userRes] = await Promise.all([
+          supabase.from("cities").select("*").order("name"),
+          supabase.from("skills").select("*").order("name"),
+          supabase.from("users").select("user_type").eq("id", session.user.id).single()
+        ]);
+
+        if (citiesRes.error) console.error("Error fetching cities:", citiesRes.error);
+        else if (citiesRes.data) setAllCities(citiesRes.data);
+
+        if (skillsRes.error) console.error("Error fetching skills:", skillsRes.error);
+        else if (skillsRes.data) setAllSkills(skillsRes.data);
+
+        if (userRes.data) {
+          // User already has a profile! Send them to dashboard
+          const dest = userRes.data.user_type === "admin"
+            ? "/admin/dashboard"
+            : userRes.data.user_type === "employer"
+            ? "/employer/dashboard"
+            : "/seeker/dashboard";
+          router.push(dest);
+        } else {
+          setLoading(false);
+        }
+      } catch (err: any) {
+        console.error("Onboarding session check error:", err);
         toast({
-          title: "Access Denied",
-          description: "Please sign in to access onboarding.",
+          title: "Connection Error",
+          description: "Failed to load onboarding. Please check your internet or try again.",
           variant: "destructive",
         });
-        router.push("/login");
-        return;
-      }
-
-      setAuthUserId(session.user.id);
-      setAuthUserEmail(session.user.email || null);
-
-      // Fetch static/seed lists
-      const [citiesRes, skillsRes, userRes] = await Promise.all([
-        supabase.from("cities").select("*").order("name"),
-        supabase.from("skills").select("*").order("name"),
-        supabase.from("users").select("user_type").eq("id", session.user.id).single()
-      ]);
-
-      if (citiesRes.data) setAllCities(citiesRes.data);
-      if (skillsRes.data) setAllSkills(skillsRes.data);
-
-      if (userRes.data) {
-        // User already has a profile! Send them to dashboard
-        const dest = userRes.data.user_type === "admin"
-          ? "/admin/dashboard"
-          : userRes.data.user_type === "employer"
-          ? "/employer/dashboard"
-          : "/seeker/dashboard";
-        router.push(dest);
-      } else {
-        setLoading(false);
+        setLoading(false); // Stop spinner even if there is a network error
       }
     };
 
