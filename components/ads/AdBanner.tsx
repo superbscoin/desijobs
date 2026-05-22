@@ -14,53 +14,6 @@ export default function AdBanner({ placement }: AdBannerProps) {
   const [adsEnabled, setAdsEnabled] = useState(false);
   const [googleAdId, setGoogleAdId] = useState("");
   const [fbPlacementId, setFbPlacementId] = useState("");
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchAdSettings = async () => {
-      try {
-        const { data: settings } = await supabase
-          .from("admin_settings")
-          .select("key, value");
-
-        if (settings) {
-          const enabled = settings.find((s) => s.key === "ads_enabled")?.value === "true";
-          const pubId = settings.find((s) => s.key === "google_adsense_id")?.value || "";
-          const placementId = settings.find((s) => s.key === "facebook_placement_id")?.value || "";
-
-          setAdsEnabled(enabled);
-          setGoogleAdId(pubId);
-          setFbPlacementId(placementId);
-        }
-      } catch (err) {
-        console.error("Failed to load ad configurations", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchAdSettings();
-  }, [supabase]);
-
-  // Google AdSense loading helper
-  useEffect(() => {
-    if (adsEnabled && googleAdId && !googleAdId.includes("your_default")) {
-      try {
-        // @ts-ignore
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-      } catch (e) {
-        // Safe fail if blocked
-      }
-    }
-  }, [adsEnabled, googleAdId]);
-
-  if (loading) {
-    return (
-      <div className="w-full bg-gray-50 border border-gray-100 rounded-2xl animate-pulse h-28 flex items-center justify-center text-xs text-gray-400">
-        Loading advertisement slot...
-      </div>
-    );
-  }
 
   // If Ads are globally turned off or disabled, show gorgeous converting house ads!
   if (!adsEnabled || !googleAdId || googleAdId.includes("your_default")) {

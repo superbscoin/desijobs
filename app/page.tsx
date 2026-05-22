@@ -14,6 +14,8 @@ import {
   ArrowRight, Landmark, Users, 
   MessageSquare, Briefcase, Award 
 } from "lucide-react";
+import TrustBadges from "@/components/layout/TrustBadges";
+import FoundersNote from "@/components/layout/FoundersNote";
 
 export const metadata: Metadata = {
   title: "DesiJobs.in | 100% Free Mobile-First Job Portal for India",
@@ -55,6 +57,10 @@ export default async function HomePage() {
     .from("jobs")
     .select("*", { count: "estimated", head: true })
     .eq("status", "active");
+
+  const { count: companiesCount } = await supabase
+    .from("companies")
+    .select("*", { count: "estimated", head: true });
 
   const popularIndustries = [
     { name: "Telecalling & BPO", icon: "📞", slug: "telecalling-bpo", count: "1,200+ Vacancies" },
@@ -127,7 +133,7 @@ export default async function HomePage() {
                     <Link
                       key={city.id}
                       href={`/jobs/in-${city.slug}`}
-                      className="bg-white hover:bg-brand-50 border border-gray-200 hover:border-brand-300 text-xs font-bold text-gray-600 hover:text-brand-700 px-4 py-2 rounded-xl transition-all shadow-xs"
+                      className="bg-white hover:bg-brand-50 border border-gray-200 hover:border-brand-300 text-xs font-bold text-gray-600 hover:text-brand-700 px-4 py-2 rounded-xl transition-all shadow-xs whitespace-nowrap shrink-0"
                     >
                       Jobs in {city.name}
                     </Link>
@@ -139,25 +145,28 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* TRUST BADGES ROW */}
+        <TrustBadges />
+
         {/* METRICS ROW */}
-        <section className="bg-white border-y border-gray-100 py-8">
+        <section className="bg-white border-b border-gray-100 py-8">
           <div className="container mx-auto px-4 max-w-7xl">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
               <div className="space-y-1">
-                <span className="text-3xl font-black text-brand-600 block">15,000+</span>
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Live Verified Jobs</span>
+                <span className="text-3xl font-black text-brand-600 block">{activeJobsCount?.toLocaleString() || "1,500+"}</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Jobs Active Today</span>
               </div>
               <div className="space-y-1 border-l border-gray-100">
                 <span className="text-3xl font-black text-gray-900 block">₹0</span>
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Candidate Fee Required</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Ever Charged</span>
               </div>
               <div className="space-y-1 border-l border-gray-100">
-                <span className="text-3xl font-black text-gray-900 block">2 Mins</span>
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Instant Employer Post</span>
+                <span className="text-3xl font-black text-gray-900 block">{companiesCount?.toLocaleString() || "500+"}</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Employers Registered</span>
               </div>
               <div className="space-y-1 border-l border-gray-100">
-                <span className="text-3xl font-black text-brand-600 block">Vernacular</span>
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Hindi & Local Matches</span>
+                <span className="text-3xl font-black text-brand-600 block">✅</span>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Scam-Free Since Day 1</span>
               </div>
             </div>
           </div>
@@ -223,6 +232,9 @@ export default async function HomePage() {
             <AdBanner placement="dashboard_bottom" />
           </div>
         </section>
+
+        {/* FOUNDER'S NOTE SECTION */}
+        <FoundersNote />
 
         {/* SCAM GUARD WARNING BLOCK */}
         <section className="py-16">

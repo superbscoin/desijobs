@@ -89,7 +89,7 @@ export default function Footer() {
               {industries.map((ind) => (
                 <li key={ind.slug}>
                   <Link
-                    href={`/jobs/${ind.slug}-jobs`}
+                    href={`/jobs?q=${encodeURIComponent(ind.name)}`}
                     className="text-xs text-gray-600 hover:text-brand-600 transition-colors"
                   >
                     {ind.name} Jobs
@@ -108,7 +108,7 @@ export default function Footer() {
               {roles.map((role) => (
                 <li key={role.slug}>
                   <Link
-                    href={`/jobs/${role.slug}-jobs`}
+                    href={`/jobs?q=${encodeURIComponent(role.name)}`}
                     className="text-xs text-gray-600 hover:text-brand-600 transition-colors"
                   >
                     {role.name} Jobs

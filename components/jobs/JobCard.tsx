@@ -1,10 +1,11 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Job } from "@/lib/supabase/types";
 import { MapPin, Briefcase, IndianRupee, Calendar, Bookmark, Star, Zap, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/components/ui/toaster";
+import SalaryTruthBadge from "@/components/jobs/SalaryTruthBadge";
 
 interface JobCardProps {
   job: Job;
@@ -142,9 +143,19 @@ export default function JobCard({ job, initialSaved = false }: JobCardProps) {
     return `${diffDays - 1} days ago`;
   };
 
+  const router = useRouter();
+
+  const handleCardClick = (e: React.MouseEvent) => {
+    // Prevent navigating if the user clicked the bookmark button
+    if ((e.target as HTMLElement).closest('button')) {
+      return;
+    }
+    router.push(`/jobs/${job.slug}`);
+  };
+
   return (
-    <Link
-      href={`/jobs/${job.slug}`}
+    <div
+      onClick={handleCardClick}
       className="block bg-surface-card border border-gray-200/60 rounded-2xl p-5 hover:border-brand-300 hover:shadow-lg hover:shadow-brand-600/5 transition-all duration-200 cursor-pointer relative smooth-transition"
     >
       <div className="flex gap-4">
@@ -200,7 +211,7 @@ export default function JobCard({ job, initialSaved = false }: JobCardProps) {
               <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
               <span className="truncate">
                 {job.locality ? `${job.locality}, ` : ""}
-                {job.cities?.name}
+                {job.cities?.name || "India"}
               </span>
             </div>
 
@@ -211,11 +222,20 @@ export default function JobCard({ job, initialSaved = false }: JobCardProps) {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 min-w-0 col-span-2">
-              <IndianRupee className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-              <span className="truncate font-semibold text-gray-700">
-                {formatSalary(job.salary_min, job.salary_max)}
-              </span>
+            <div className="flex flex-col col-span-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <IndianRupee className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
+                <span className="truncate font-semibold text-gray-700">
+                  {formatSalary(job.salary_min, job.salary_max)}
+                </span>
+              </div>
+              {job.salary_max && (
+                <SalaryTruthBadge 
+                  jobRole={job.title} 
+                  city={job.cities?.name || ""} 
+                  offeredMaxSalary={job.salary_max} 
+                />
+              )}
             </div>
           </div>
 
@@ -255,6 +275,6 @@ export default function JobCard({ job, initialSaved = false }: JobCardProps) {
           <Bookmark className={`h-4 w-4 ${isSaved ? "fill-white" : ""}`} />
         </button>
       </div>
-    </Link>
+    </div>
   );
 }

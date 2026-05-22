@@ -8,7 +8,7 @@ import JobCard from "@/components/jobs/JobCard";
 import AdBanner from "@/components/ads/AdBanner";
 import { getJobs } from "@/lib/actions/jobs";
 import { createClient } from "@/lib/supabase/server";
-import { getCityIndustryMetadata } from "@/lib/data/seo-content";
+import { getCityIndustryMetadata, getCityIndustryFaqs, getFaqSchema, getBreadcrumbSchema, INDUSTRY_DATA } from "@/lib/data/seo-content";
 import { HelpCircle } from "lucide-react";
 
 interface CityIndustryJobsPageProps {
@@ -38,9 +38,16 @@ export async function generateMetadata({ params }: CityIndustryJobsPageProps): P
   }
 
   const meta = getCityIndustryMetadata(cityRes.data.name, industryRes.data.name);
+  const canonicalUrl = `https://desijobs.in/jobs/in-${citySlug}/${industry}`;
   return {
     title: meta.title,
     description: meta.description,
+    alternates: { canonical: canonicalUrl },
+    twitter: {
+      card: "summary",
+      title: meta.title,
+      description: meta.description,
+    },
   };
 }
 
@@ -65,6 +72,14 @@ export default async function CityIndustryJobsPage({ params, searchParams }: Cit
   }
 
   const meta = getCityIndustryMetadata(cityRecord.name, industryRecord.name);
+  const faqs = getCityIndustryFaqs(cityRecord.name, industryRecord.name);
+  const faqSchema = getFaqSchema(faqs);
+  const breadcrumbSchema = getBreadcrumbSchema([
+    { name: 'Home', url: 'https://desijobs.in' },
+    { name: 'Jobs', url: 'https://desijobs.in/jobs' },
+    { name: cityRecord.name + ' Jobs', url: 'https://desijobs.in/jobs/in-' + cityRecord.slug },
+    { name: industryRecord.name, url: 'https://desijobs.in/jobs/in-' + cityRecord.slug + '/' + industryRecord.slug },
+  ]);
   const page = sParams.page ? parseInt(sParams.page) : 1;
   const limit = 15;
 
@@ -80,6 +95,14 @@ export default async function CityIndustryJobsPage({ params, searchParams }: Cit
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
       <Navbar />
       <main className="flex-1 bg-surface py-8">
         <div className="container mx-auto px-4 max-w-7xl">
@@ -112,6 +135,17 @@ export default async function CityIndustryJobsPage({ params, searchParams }: Cit
               <h2 className="text-lg font-bold font-display text-gray-900 mb-3">
                 {industryRecord.name} Vacancies in {cityRecord.name}
               </h2>
+
+              {/* Salary Range Info Box */}
+              {INDUSTRY_DATA[industryRecord.name]?.salary && (
+                <div className="bg-brand-50 border border-brand-100 rounded-2xl px-5 py-3 flex items-center gap-3 mb-4">
+                  <span className="text-brand-600 text-lg">💰</span>
+                  <div>
+                    <p className="text-xs font-bold text-brand-700 uppercase tracking-wide">Typical Salary Range</p>
+                    <p className="text-sm font-semibold text-brand-900">{INDUSTRY_DATA[industryRecord.name].salary}</p>
+                  </div>
+                </div>
+              )}
 
               {jobs.length > 0 ? (
                 <div className="space-y-4">
@@ -192,15 +226,15 @@ export default async function CityIndustryJobsPage({ params, searchParams }: Cit
                 </h3>
 
                 <div className="space-y-4">
-                  <details className="group border-b border-gray-50 pb-3" open>
-                    <summary className="font-bold text-sm text-gray-800 hover:text-brand-600 cursor-pointer flex justify-between items-center list-none">
-                      <span>How can I contact recruiters for {industryRecord.name} jobs in {cityRecord.name}?</span>
-                      <span className="transition-transform group-open:rotate-180 font-normal text-gray-400">&darr;</span>
-                    </summary>
-                    <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                      Simply register your free profile on DesiJobs.in, navigate to the specific job page, and click the &quot;Reveal Recruiter Contact&quot; button. You will instantly get their Direct Phone number, WhatsApp messaging link, or Email.
-                    </p>
-                  </details>
+                  {faqs.map((faq, i) => (
+                    <details key={i} className="group border-b border-gray-50 pb-3" {...(i === 0 ? { open: true } : {})}>
+                      <summary className="font-bold text-sm text-gray-800 hover:text-brand-600 cursor-pointer flex justify-between items-center list-none">
+                        <span>{faq.q}</span>
+                        <span className="transition-transform group-open:rotate-180 font-normal text-gray-400">&darr;</span>
+                      </summary>
+                      <p className="text-xs text-gray-500 mt-2 leading-relaxed">{faq.a}</p>
+                    </details>
+                  ))}
                 </div>
               </div>
             </div>

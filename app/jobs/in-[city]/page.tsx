@@ -8,7 +8,7 @@ import JobCard from "@/components/jobs/JobCard";
 import AdBanner from "@/components/ads/AdBanner";
 import { getJobs } from "@/lib/actions/jobs";
 import { createClient } from "@/lib/supabase/server";
-import { getCityJobsMetadata } from "@/lib/data/seo-content";
+import { getCityJobsMetadata, getCityFaqs, getFaqSchema, getBreadcrumbSchema } from "@/lib/data/seo-content";
 import { MapPin, Briefcase, IndianRupee, HelpCircle } from "lucide-react";
 
 interface CityJobsPageProps {
@@ -40,6 +40,8 @@ export async function generateMetadata({ params }: CityJobsPageProps): Promise<M
   return {
     title: meta.title,
     description: meta.description,
+    alternates: { canonical: `https://desijobs.in/jobs/in-${city}` },
+    twitter: { card: "summary", title: meta.title, description: meta.description },
   };
 }
 
@@ -73,6 +75,14 @@ export default async function CityJobsPage({ params, searchParams }: CityJobsPag
   });
 
   const totalPages = Math.ceil(count / limit);
+
+  const faqs = getCityFaqs(cityRecord.name);
+  const faqSchema = getFaqSchema(faqs);
+  const breadcrumbSchema = getBreadcrumbSchema([
+    { name: 'Home', url: 'https://desijobs.in' },
+    { name: 'Jobs', url: 'https://desijobs.in/jobs' },
+    { name: `Jobs in ${cityRecord.name}`, url: `https://desijobs.in/jobs/in-${cityRecord.slug}` },
+  ]);
 
   return (
     <>
@@ -186,25 +196,15 @@ export default async function CityJobsPage({ params, searchParams }: CityJobsPag
                 </h3>
 
                 <div className="space-y-4">
-                  <details className="group border-b border-gray-50 pb-3" open>
-                    <summary className="font-bold text-sm text-gray-800 hover:text-brand-600 cursor-pointer flex justify-between items-center list-none">
-                      <span>Are job applications on DesiJobs.in free in {cityRecord.name}?</span>
-                      <span className="transition-transform group-open:rotate-180 font-normal text-gray-400">&darr;</span>
-                    </summary>
-                    <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                      Yes! DesiJobs.in is a 100% free job portal. Job seekers do not need to pay any charges, subscription fees, or security deposits to apply for jobs in {cityRecord.name}.
-                    </p>
-                  </details>
-
-                  <details className="group border-b border-gray-50 pb-3">
-                    <summary className="font-bold text-sm text-gray-800 hover:text-brand-600 cursor-pointer flex justify-between items-center list-none">
-                      <span>What kind of jobs can I find in {cityRecord.name}?</span>
-                      <span className="transition-transform group-open:rotate-180 font-normal text-gray-400">&darr;</span>
-                    </summary>
-                    <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                      You can find blue-collar, grey-collar, and white-collar jobs including Telecaller, Sales Executive, Delivery Partner, Driver, IT Developer, Office Admin, Accountant and Customer Care positions in {cityRecord.name}.
-                    </p>
-                  </details>
+                  {faqs.map((faq, i) => (
+                    <details key={i} className="group border-b border-gray-50 pb-3" {...(i === 0 ? { open: true } : {})}>
+                      <summary className="font-bold text-sm text-gray-800 hover:text-brand-600 cursor-pointer flex justify-between items-center list-none">
+                        <span>{faq.q}</span>
+                        <span className="transition-transform group-open:rotate-180 font-normal text-gray-400">&darr;</span>
+                      </summary>
+                      <p className="text-xs text-gray-500 mt-2 leading-relaxed">{faq.a}</p>
+                    </details>
+                  ))}
                 </div>
               </div>
             </div>

@@ -140,6 +140,33 @@ export default async function EmployerDashboardPage() {
             {/* COLUMN 1: POSTED JOBS TABLE & CARDS */}
             <div className="lg:col-span-9 space-y-6">
               
+              {/* QUICK ACTIONS ROW */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                <Link href="/post-job" className="bg-white border border-gray-200/50 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-brand-300 hover:shadow-md transition-all group cursor-pointer">
+                  <div className="h-10 w-10 bg-brand-50 rounded-full flex items-center justify-center text-brand-600 mb-3 group-hover:bg-brand-600 group-hover:text-white transition-colors">
+                    <PlusCircle className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-gray-900">Post New Job</span>
+                  <span className="text-[10px] text-gray-400 mt-1">Hire verified talent</span>
+                </Link>
+
+                <Link href="/employer/offer-letter" className="bg-white border border-gray-200/50 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-indigo-300 hover:shadow-md transition-all group cursor-pointer">
+                  <div className="h-10 w-10 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-gray-900">Offer Generator</span>
+                  <span className="text-[10px] text-gray-400 mt-1">100% free PDF tool</span>
+                </Link>
+
+                <div className="bg-white border border-gray-200/50 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-teal-300 hover:shadow-md transition-all group cursor-pointer">
+                  <div className="h-10 w-10 bg-teal-50 rounded-full flex items-center justify-center text-teal-600 mb-3 group-hover:bg-teal-600 group-hover:text-white transition-colors">
+                    <Users className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-gray-900">View Applicants</span>
+                  <span className="text-[10px] text-gray-400 mt-1">Check resumes</span>
+                </div>
+              </div>
+
               <div className="bg-white border border-gray-200/50 rounded-3xl p-6 shadow-sm">
                 <h3 className="text-base font-bold font-display text-gray-900 mb-4 border-b border-gray-50 pb-3">
                   Your Posted Job Ads

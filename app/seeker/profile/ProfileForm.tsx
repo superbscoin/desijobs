@@ -10,12 +10,9 @@ import {
   deleteSeekerEducation, 
   saveSeekerSkills 
 } from "@/lib/actions/seeker";
-import { 
-  User, Briefcase, GraduationCap, Code, 
-  CheckCircle, Plus, Trash2, ArrowLeft, 
-  Save, AlertCircle, FileText, Calendar, Building 
-} from "lucide-react";
+import { Building, Calendar, Plus, Trash2, CheckCircle, FileText, User, Briefcase, GraduationCap, Code, ArrowLeft, Save, AlertTriangle } from "lucide-react";
 import Link from "next/link";
+import { deleteAccount } from "@/lib/actions/account";
 
 interface ProfileFormProps {
   userId: string;
@@ -29,13 +26,13 @@ export default function ProfileForm({
   userId, 
   initialData, 
   cities, 
-  skills, 
-  industries 
+  industries, 
+  skills 
 }: ProfileFormProps) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<"personal" | "resume" | "experience" | "education" | "skills">("personal");
+  const [activeTab, setActiveTab] = useState<"personal" | "resume" | "experience" | "education" | "skills" | "account">("personal");
   const [submitting, setSubmitting] = useState(false);
 
   // Core & Profile Form State
@@ -58,6 +55,8 @@ export default function ProfileForm({
   const [preferredJobType, setPreferredJobType] = useState<string | null>(initialData.profile?.preferred_job_type || "full_time");
   const [languagesKnown, setLanguagesKnown] = useState<string[]>(initialData.profile?.languages_known || []);
   const [shiftPreference, setShiftPreference] = useState<string | null>(initialData.profile?.shift_preference || "any");
+
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Experience Form State (For Modal / Inline Add)
   const [showExpForm, setShowExpForm] = useState(false);
@@ -348,6 +347,18 @@ export default function ProfileForm({
         >
           <Code className="h-4 w-4" />
           <span>Skills Selection ({selectedSkills.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("account")}
+          className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            activeTab === "account"
+              ? "bg-brand-600 text-white shadow-xs"
+              : "text-gray-500 hover:text-brand-600 hover:bg-brand-50/40"
+          }`}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          <span>Account Settings</span>
         </button>
       </div>
 
@@ -1091,6 +1102,40 @@ export default function ProfileForm({
               <span>Save Professional Skills</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Account Settings Tab */}
+      {activeTab === "account" && (
+        <div className="bg-red-50 border border-red-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 animate-in fade-in">
+          <div>
+            <h3 className="text-lg font-bold font-display text-red-700 flex items-center gap-2 mb-2">
+              <AlertTriangle className="h-5 w-5" /> Danger Zone
+            </h3>
+            <p className="text-xs text-red-900/80 mb-5 leading-relaxed max-w-2xl">
+              Permanently delete your candidate account and all associated profile data, resumes, applications, and saved jobs. This action cannot be reversed.
+            </p>
+          </div>
+          
+          <button
+            onClick={async () => {
+              if (!confirm("CRITICAL WARNING: This will permanently delete your account and all applications. This cannot be undone. Are you absolutely sure?")) return;
+              setDeleteLoading(true);
+              try {
+                await deleteAccount();
+                window.location.href = "/";
+              } catch (err: any) {
+                toast({ title: "Deletion Failed", description: err.message, variant: "destructive" });
+                setDeleteLoading(false);
+              }
+            }}
+            disabled={deleteLoading}
+            type="button"
+            className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl text-sm flex items-center gap-2 shadow-sm disabled:opacity-50 transition-colors"
+          >
+            <Trash2 className="h-4 w-4" />
+            {deleteLoading ? "Deleting..." : "Permanently Delete Account"}
+          </button>
         </div>
       )}
     </div>

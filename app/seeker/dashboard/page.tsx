@@ -163,6 +163,33 @@ export default async function SeekerDashboardPage() {
             {/* COLUMN 1: APPLICATIONS LIST */}
             <div className="lg:col-span-9 space-y-6">
               
+              {/* QUICK ACTIONS ROW */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                <Link href="/jobs" className="bg-white border border-gray-200/50 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-brand-300 hover:shadow-md transition-all group cursor-pointer">
+                  <div className="h-10 w-10 bg-brand-50 rounded-full flex items-center justify-center text-brand-600 mb-3 group-hover:bg-brand-600 group-hover:text-white transition-colors">
+                    <Briefcase className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-gray-900">Find Jobs</span>
+                  <span className="text-[10px] text-gray-400 mt-1">Search 10,000+ local jobs</span>
+                </Link>
+
+                <Link href="/seeker/saved-jobs" className="bg-white border border-gray-200/50 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-amber-300 hover:shadow-md transition-all group cursor-pointer">
+                  <div className="h-10 w-10 bg-amber-50 rounded-full flex items-center justify-center text-amber-600 mb-3 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                    <Award className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-gray-900">Saved Jobs</span>
+                  <span className="text-[10px] text-gray-400 mt-1">View your bookmarked ads</span>
+                </Link>
+
+                <Link href="/seeker/settings/alerts" className="bg-white border border-gray-200/50 rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:border-indigo-300 hover:shadow-md transition-all group cursor-pointer">
+                  <div className="h-10 w-10 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-gray-900">Job Alerts</span>
+                  <span className="text-[10px] text-gray-400 mt-1">Manage daily email matches</span>
+                </Link>
+              </div>
+              
               {/* Application Tracking Card */}
               <div className="bg-white border border-gray-200/50 rounded-3xl p-6 shadow-sm">
                 <h3 className="text-base font-bold font-display text-gray-900 mb-4 border-b border-gray-50 pb-3 flex items-center gap-2">

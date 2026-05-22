@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import JobCard from "@/components/jobs/JobCard";
 import AdBanner from "@/components/ads/AdBanner";
+import LocationSelector from "@/components/jobs/LocationSelector";
 import { getJobs } from "@/lib/actions/jobs";
 import { createClient } from "@/lib/supabase/server";
 import { JobType } from "@/lib/supabase/types";
@@ -159,23 +160,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 {query && <input type="hidden" name="q" value={query} />}
 
                 {/* City Filter */}
-                <div className="space-y-1.5">
-                  <label htmlFor="city-filter" className="block text-xs font-bold uppercase tracking-wider text-gray-400">
+                <div className="space-y-1.5 relative z-50">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-400">
                     City / Location
                   </label>
-                  <select
-                    id="city-filter"
-                    name="city"
-                    defaultValue={cityId || ""}
-                    className="block w-full text-sm px-3.5 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-brand-500/10 focus:border-brand-500 text-gray-700"
-                  >
-                    <option value="">All of India</option>
-                    {cities.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.state_code})
-                      </option>
-                    ))}
-                  </select>
+                  <LocationSelector cities={cities} defaultValue={cityId ? String(cityId) : ""} />
                 </div>
 
                 {/* Industry Filter */}

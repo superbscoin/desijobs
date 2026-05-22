@@ -9,6 +9,8 @@ import JobActions from "./JobActions";
 import { getJobBySlug, incrementJobViews } from "@/lib/actions/jobs";
 import { createClient } from "@/lib/supabase/server";
 import { MapPin, Briefcase, IndianRupee, Calendar, Users, Eye, ArrowLeft, ShieldAlert, Award, Clock } from "lucide-react";
+import { getJobPostingSchema, getBreadcrumbSchema } from "@/lib/data/seo-content";
+import SalaryTruthModule from "@/components/jobs/SalaryTruthModule";
 
 interface JobDetailPageProps {
   params: Promise<{
@@ -32,11 +34,19 @@ export async function generateMetadata({ params }: JobDetailPageProps): Promise<
   return {
     title,
     description,
+    alternates: {
+      canonical: `https://desijobs.in/jobs/${job.slug}`,
+    },
     openGraph: {
       title,
       description,
       type: "website",
       url: `https://desijobs.in/jobs/${job.slug}`,
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description,
     },
   };
 }
@@ -103,23 +113,26 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
   const charCodeSum = companyInitial.charCodeAt(0) || 0;
   const colorClass = colors[charCodeSum % colors.length];
 
-  // breadcrumb structured schema microdata for perfect crawling index
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://desijobs.in" },
-      { "@type": "ListItem", "position": 2, "name": "Jobs", "item": "https://desijobs.in/jobs" },
-      { "@type": "ListItem", "position": 3, "name": job.cities?.name, "item": `https://desijobs.in/jobs/in-${job.cities?.slug}` },
-      { "@type": "ListItem", "position": 4, "name": job.title, "item": `https://desijobs.in/jobs/${job.slug}` }
-    ]
-  };
+  // Structured data schemas for Google Search & Google Jobs
+  const jobPostingSchema = getJobPostingSchema(job);
+  const breadcrumbSchema = getBreadcrumbSchema([
+    { name: "Home", url: "https://desijobs.in" },
+    { name: "Jobs", url: "https://desijobs.in/jobs" },
+    { name: job.cities?.name ?? "India", url: `https://desijobs.in/jobs/in-${job.cities?.slug}` },
+    { name: job.title, url: `https://desijobs.in/jobs/${job.slug}` },
+  ]);
 
   return (
     <>
       <Navbar />
-      
-      {/* Inject Structured breadcrumb data */}
+
+      {/* JobPosting JSON-LD — required for Google Jobs carousel eligibility */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingSchema) }}
+      />
+
+      {/* BreadcrumbList JSON-LD — improves search result appearance */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
@@ -322,6 +335,15 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
                   </div>
                 </div>
               </div>
+
+              {/* SALARY TRUTH INDEX MODULE */}
+              <React.Suspense fallback={<div className="h-32 bg-gray-50 animate-pulse rounded-3xl" />}>
+                <SalaryTruthModule 
+                  jobRole={job.title} 
+                  city={job.cities?.name || ""} 
+                  offeredMaxSalary={job.salary_max} 
+                />
+              </React.Suspense>
 
               {/* Feed ad slot at the bottom */}
               <AdBanner placement="search_feed" />
