@@ -15,13 +15,13 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  params: {
+  params: Promise<{
     jobId: string;
-  };
+  }>;
 }
 
 export default async function JobApplicantsPage({ params }: PageProps) {
-  const { jobId } = params;
+  const { jobId } = await params;
   const supabase = createClient();
   const { data: { session } } = await supabase.auth.getSession();
 
