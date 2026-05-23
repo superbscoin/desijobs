@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Application, ApplicationStatus } from "@/lib/supabase/types";
 import { useToast } from "@/components/ui/toaster";
-import { Users, Phone, Mail, Download, UserCheck, UserX, Calendar, FileSpreadsheet, ArrowLeft } from "lucide-react";
+import { Users, Phone, Mail, Download, UserCheck, UserX, Calendar, FileSpreadsheet, ArrowLeft, GitCompare } from "lucide-react";
 import Link from "next/link";
 
 interface ApplicantsListProps {
@@ -17,6 +17,23 @@ export default function ApplicantsList({ jobTitle, initialApplicants }: Applican
 
   const [applicants, setApplicants] = useState<any[]>(initialApplicants);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [selectedAppIds, setSelectedAppIds] = useState<string[]>([]);
+
+  const handleCheckboxToggle = (appId: string) => {
+    if (selectedAppIds.includes(appId)) {
+      setSelectedAppIds(selectedAppIds.filter(id => id !== appId));
+    } else {
+      if (selectedAppIds.length >= 3) {
+        toast({
+          title: "Limit Reached",
+          description: "You can compare up to 3 candidates at a time.",
+          variant: "destructive"
+        });
+        return;
+      }
+      setSelectedAppIds([...selectedAppIds, appId]);
+    }
+  };
 
   const handleStatusChange = async (applicationId: string, nextStatus: ApplicationStatus) => {
     try {
@@ -143,6 +160,17 @@ export default function ApplicantsList({ jobTitle, initialApplicants }: Applican
           {applicants.map((app) => (
             <div key={app.id} className="pt-5 first:pt-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
               
+              {/* Checkbox for compare */}
+              <div className="pt-1.5 shrink-0 select-none flex items-center">
+                <input
+                  type="checkbox"
+                  checked={selectedAppIds.includes(app.id)}
+                  onChange={() => handleCheckboxToggle(app.id)}
+                  className="rounded border-gray-300 text-brand-600 focus:ring-brand-500 h-4.5 w-4.5 cursor-pointer text-xs"
+                  title="Select to compare"
+                />
+              </div>
+
               {/* Candidate Info */}
               <div className="space-y-2 flex-1">
                 <div className="flex items-center gap-3">
@@ -234,6 +262,23 @@ export default function ApplicantsList({ jobTitle, initialApplicants }: Applican
           </p>
         </div>
       )}
+
+      {selectedAppIds.length >= 2 && (
+        <div className="fixed bottom-6 right-6 z-50 bg-white border border-gray-200/80 rounded-2xl p-4 shadow-xl flex items-center gap-4 animate-in slide-in-from-bottom duration-250">
+          <div className="text-xs">
+            <span className="font-extrabold text-gray-950 block">{selectedAppIds.length} Candidates Selected</span>
+            <span className="text-gray-400 font-semibold mt-0.5">Compare working timelines side-by-side</span>
+          </div>
+          <Link
+            href={`/employer/compare-applicants?jobId=${applicants[0].job_id}&ids=${selectedAppIds.join(",")}`}
+            className="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-5 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md shadow-brand-500/10 cursor-pointer"
+          >
+            <GitCompare className="h-4 w-4" />
+            <span>Compare Selected</span>
+          </Link>
+        </div>
+      )}
+
     </div>
   );
 }

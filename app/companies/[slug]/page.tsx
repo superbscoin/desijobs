@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import JobCard from "@/components/jobs/JobCard";
-import { ShieldCheck, MapPin, Factory, Star, StarHalf, MessageSquare, Briefcase } from "lucide-react";
+import { ShieldCheck, MapPin, Factory, Star, StarHalf, MessageSquare, Briefcase, Award, Info, Globe, Users } from "lucide-react";
 
 interface CompanyPageProps {
   params: Promise<{ slug: string }>;
@@ -78,6 +78,49 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
 
   const isVerified = company.verification_tier && company.verification_tier !== "registered";
 
+  // Dynamic Trust Score calculation
+  let trustScore = 15; // base score
+  if (company.is_verified || company.verification_tier === "kyc_done") {
+    trustScore += 40;
+  } else if (company.verification_tier === "gst_matched") {
+    trustScore += 30;
+  } else if (company.verification_tier === "email_verified") {
+    trustScore += 15;
+  }
+
+  if (company.gstin) {
+    trustScore += 20;
+  }
+
+  const sizePoints: Record<string, number> = {
+    "1-10": 5,
+    "11-50": 10,
+    "51-200": 15,
+    "201-500": 18,
+    "500+": 20,
+  };
+  trustScore += sizePoints[company.company_size] || 2;
+
+  if (ratingsSummary?.total_ratings > 0) {
+    trustScore += Math.round(ratingsSummary.overall_rating * 4);
+  } else {
+    trustScore += 10;
+  }
+
+  trustScore = Math.min(100, trustScore);
+
+  const trustColor = trustScore >= 80 
+    ? "text-emerald-700 bg-emerald-50 border-emerald-150" 
+    : trustScore >= 50 
+    ? "text-brand-700 bg-brand-50 border-brand-150" 
+    : "text-amber-700 bg-amber-50 border-amber-150";
+
+  const trustLabel = trustScore >= 80 
+    ? "Gold Authenticated" 
+    : trustScore >= 50 
+    ? "Silver Verified" 
+    : "Standard Member";
+
   return (
     <>
       <Navbar />
@@ -143,6 +186,99 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
             {/* Left Column: Ratings & Reviews */}
             <div className="lg:col-span-1 space-y-8">
               
+              {/* Dynamic Trust Score Badge & Meter */}
+              <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 space-y-4">
+                <h3 className="font-bold text-gray-900 font-display flex items-center gap-2 border-b border-gray-50 pb-3">
+                  <Award className="h-5 w-5 text-brand-650" />
+                  Hiring Trust Score
+                </h3>
+                
+                <div className="flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-3xl font-black text-gray-950 font-display">{trustScore}</span>
+                    <span className="text-gray-400 font-bold text-xs">/ 100</span>
+                    <span className={`block text-[10px] font-black uppercase px-2 py-0.5 rounded-lg border w-fit ${trustColor}`}>
+                      {trustLabel}
+                    </span>
+                  </div>
+                  <div className="h-14 w-14 rounded-full border-4 border-gray-100 flex items-center justify-center relative overflow-hidden shrink-0">
+                    <div className="absolute inset-0 bg-brand-500/5"></div>
+                    <span className="text-base font-black text-brand-600">%</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                    <span>Credibility meter</span>
+                    <span className={trustScore >= 80 ? "text-emerald-600" : trustScore >= 50 ? "text-brand-600" : "text-amber-500"}>
+                      {trustScore}% Trust
+                    </span>
+                  </div>
+                  <div className="w-full bg-gray-150 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full rounded-full transition-all ${
+                        trustScore >= 80 ? "bg-emerald-600" : trustScore >= 50 ? "bg-brand-600" : "bg-amber-500"
+                      }`} 
+                      style={{ width: `${trustScore}%` }}
+                    ></div>
+                  </div>
+                </div>
+
+                <p className="text-[10px] text-gray-400 leading-relaxed font-semibold">
+                  This score is computed dynamically based on phone verification, GSTIN status, company operational size, and candidate ratings.
+                </p>
+              </div>
+
+              {/* Company Specs & Timeline */}
+              <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 space-y-4">
+                <h3 className="font-bold text-gray-900 font-display flex items-center gap-2 border-b border-gray-50 pb-3">
+                  <Info className="h-5 w-5 text-brand-650" />
+                  Business Information
+                </h3>
+                
+                <div className="space-y-4 relative pl-3 border-l border-gray-100 text-xs">
+                  {company.founded_year && (
+                    <div className="relative space-y-0.5">
+                      <div className="absolute h-2.5 w-2.5 rounded-full bg-brand-600 -left-[18px] top-1"></div>
+                      <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">Founded Year</span>
+                      <span className="font-extrabold text-gray-850">{company.founded_year}</span>
+                    </div>
+                  )}
+                  
+                  <div className="relative space-y-0.5">
+                    <div className="absolute h-2.5 w-2.5 rounded-full bg-brand-600 -left-[18px] top-1"></div>
+                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">Company Size</span>
+                    <span className="font-extrabold text-gray-850">{company.company_size || "1-10"} Employees</span>
+                  </div>
+
+                  {company.website && (
+                    <div className="relative space-y-0.5">
+                      <div className="absolute h-2.5 w-2.5 rounded-full bg-brand-600 -left-[18px] top-1"></div>
+                      <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">Official Website</span>
+                      <a 
+                        href={company.website} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="font-extrabold text-brand-650 hover:underline flex items-center gap-0.5"
+                      >
+                        <Globe className="h-3 w-3 inline shrink-0" />
+                        <span>{company.website.replace(/(^\w+:|^)\/\//, "")}</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {company.gstin && (
+                    <div className="relative space-y-0.5">
+                      <div className="absolute h-2.5 w-2.5 rounded-full bg-brand-600 -left-[18px] top-1"></div>
+                      <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">GSTIN Status</span>
+                      <span className="font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-150 inline-block font-mono">
+                        {company.gstin.substring(0, 4)}*******{company.gstin.slice(-3)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {/* Ratings Breakdown */}
               <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
                 <h3 className="font-bold text-gray-900 font-display mb-6 flex items-center gap-2">

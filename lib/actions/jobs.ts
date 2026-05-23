@@ -32,6 +32,7 @@ export async function scanForScam(title: string, description: string): Promise<b
 export async function getJobs(params: {
   query?: string;
   cityId?: number;
+  cityIds?: number[];
   industryId?: number;
   roleId?: number;
   jobType?: JobType;
@@ -71,7 +72,9 @@ export async function getJobs(params: {
   }
 
   // Filters
-  if (params.cityId) {
+  if (params.cityIds && params.cityIds.length > 0) {
+    query = query.in("city_id", params.cityIds);
+  } else if (params.cityId) {
     query = query.eq("city_id", params.cityId);
   }
   if (params.industryId) {

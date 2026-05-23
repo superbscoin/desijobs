@@ -127,6 +127,9 @@ export async function addSeekerExperience(
     endYear: number | null;
     isCurrent: boolean;
     description: string;
+    salary?: number | null;
+    certificateUrl?: string | null;
+    certificateFilename?: string | null;
   }
 ) {
   const supabase = createClient();
@@ -147,6 +150,9 @@ export async function addSeekerExperience(
       end_year: experience.endYear,
       is_current: experience.isCurrent,
       description: experience.description,
+      salary: experience.salary || null,
+      certificate_url: experience.certificateUrl || null,
+      certificate_filename: experience.certificateFilename || null,
     })
     .select()
     .single();

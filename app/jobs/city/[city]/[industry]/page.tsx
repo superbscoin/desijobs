@@ -71,6 +71,16 @@ export default async function CityIndustryJobsPage({ params, searchParams }: Cit
     notFound();
   }
 
+  // Load all child/neighborhood cities under this parent (e.g. matching 'slug = citySlug' or 'slug LIKE %-citySlug')
+  const { data: associatedCities } = await supabase
+    .from("cities")
+    .select("id")
+    .or(`slug.eq.${citySlug},slug.like.%-${citySlug}`);
+
+  const cityIds = associatedCities && associatedCities.length > 0
+    ? associatedCities.map((c) => c.id)
+    : [cityRecord.id];
+
   const meta = getCityIndustryMetadata(cityRecord.name, industryRecord.name);
   const faqs = getCityIndustryFaqs(cityRecord.name, industryRecord.name);
   const faqSchema = getFaqSchema(faqs);
@@ -83,9 +93,9 @@ export default async function CityIndustryJobsPage({ params, searchParams }: Cit
   const page = sParams.page ? parseInt(sParams.page) : 1;
   const limit = 15;
 
-  // Fetch pre-filtered jobs
+  // Fetch pre-filtered jobs using cityIds array
   const { data: jobs, count } = await getJobs({
-    cityId: cityRecord.id,
+    cityIds,
     industryId: industryRecord.id,
     page,
     limit,

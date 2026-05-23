@@ -1,9 +1,10 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useState, Suspense as ReactSuspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { createUserRecord } from "@/lib/actions/auth";
 import { updateSeekerProfile, saveSeekerSkills } from "@/lib/actions/seeker";
+import { getPresignedUploadUrl } from "@/lib/r2/upload";
 import { useToast } from "@/components/ui/toaster";
 import LocationSelector from "@/components/jobs/LocationSelector";
 import { City, Skill } from "@/lib/supabase/types";
@@ -23,11 +24,49 @@ import {
   Sparkles, 
   Smile,
   DollarSign,
-  FileText
+  FileText,
+  Search as SearchIcon,
+  Plus,
+  Trash2,
+  Upload
 } from "lucide-react";
 
-export default function OnboardingPage() {
+interface ExperienceItem {
+  companyName: string;
+  jobTitle: string;
+  salary: string;
+  startMonth: string;
+  startYear: string;
+  endMonth: string;
+  endYear: string;
+  isCurrent: boolean;
+  description: string;
+  certificateUrl?: string;
+  certificateFilename?: string;
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  all: "All",
+  computer: "Computer / Office",
+  bpo: "BPO / Call Centre",
+  sales: "Sales & Marketing",
+  tech: "Tech & Software",
+  finance: "Accounts & Finance",
+  delivery: "Logistics & Driving",
+  trades: "ITI & Trades",
+  hospitality: "Hospitality & Hotel",
+  security: "Security Guard",
+  healthcare: "Medical / Nurse",
+  education: "Teaching & School",
+  design: "Creative & Design",
+  communication: "Languages",
+  other: "Other"
+};
+
+function OnboardingContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryRole = searchParams.get("role");
   const { toast } = useToast();
   const supabase = createClient();
 
@@ -56,12 +95,16 @@ export default function OnboardingPage() {
   const [dob, setDob] = useState("");
   const [gender, setGender] = useState<"male" | "female" | "other" | "prefer_not" | null>(null);
 
-  // Step 3 (Seeker): Education & Experience
+  // Step 3 (Seeker): Education & Experience Timeline
   const [isFresher, setIsFresher] = useState(true);
   const [experienceYears, setExperienceYears] = useState("0");
   const [lastJobTitle, setLastJobTitle] = useState("");
   const [educationLevel, setEducationLevel] = useState("12th Pass");
   const [currentSalary, setCurrentSalary] = useState("");
+  const [experiences, setExperiences] = useState<ExperienceItem[]>([
+    { companyName: "", jobTitle: "", salary: "", startMonth: "1", startYear: "2025", endMonth: "", endYear: "", isCurrent: false, description: "" }
+  ]);
+  const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
 
   // Step 3 (Employer): Company Profile
   const [companyName, setCompanyName] = useState("");
@@ -75,13 +118,21 @@ export default function OnboardingPage() {
   const [preferredJobType, setPreferredJobType] = useState("full_time");
   const [shiftPreference, setShiftPreference] = useState("any");
   const [selectedSkills, setSelectedSkills] = useState<number[]>([]);
+  const [skillsSearch, setSkillsSearch] = useState("");
+  const [selectedSkillCategory, setSelectedSkillCategory] = useState("all");
 
   // Check auth and existing record
   useEffect(() => {
+    // 4-second safety backup timer to resolve infinite spinner hangs
+    const safetyTimer = setTimeout(() => {
+      setLoading(false);
+    }, 4000);
+
     const checkSession = async () => {
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !session) {
+          clearTimeout(safetyTimer);
           toast({
             title: "Access Denied",
             description: "Please sign in to access onboarding.",
@@ -93,6 +144,19 @@ export default function OnboardingPage() {
 
         setAuthUserId(session.user.id);
         setAuthUserEmail(session.user.email || null);
+
+        // Pre-select role from registration metadata or query parameters
+        const userTypeFromMeta = session.user.user_metadata?.user_type;
+        const initialRole = (queryRole === "employer" || queryRole === "seeker")
+          ? queryRole
+          : (userTypeFromMeta === "employer" || userTypeFromMeta === "seeker")
+          ? userTypeFromMeta
+          : null;
+
+        if (initialRole) {
+          setRole(initialRole);
+          setStep(2); // skip step 1
+        }
 
         // Fetch static/seed lists
         const [citiesRes, skillsRes, userRes] = await Promise.all([
@@ -107,6 +171,8 @@ export default function OnboardingPage() {
         if (skillsRes.error) console.error("Error fetching skills:", skillsRes.error);
         else if (skillsRes.data) setAllSkills(skillsRes.data);
 
+        clearTimeout(safetyTimer);
+
         if (userRes.data) {
           // User already has a profile! Send them to dashboard
           const dest = userRes.data.user_type === "admin"
@@ -119,18 +185,20 @@ export default function OnboardingPage() {
           setLoading(false);
         }
       } catch (err: any) {
+        clearTimeout(safetyTimer);
         console.error("Onboarding session check error:", err);
         toast({
           title: "Connection Error",
           description: "Failed to load onboarding. Please check your internet or try again.",
           variant: "destructive",
         });
-        setLoading(false); // Stop spinner even if there is a network error
+        setLoading(false);
       }
     };
 
     checkSession();
-  }, [supabase, router, toast]);
+    return () => clearTimeout(safetyTimer);
+  }, [supabase, router, toast, queryRole]);
 
   // Copy phone to WhatsApp if checked
   useEffect(() => {
@@ -138,6 +206,48 @@ export default function OnboardingPage() {
       setWhatsapp(phone);
     }
   }, [phone, sameAsPhone]);
+
+  const addExperienceItem = () => {
+    setExperiences([...experiences, { companyName: "", jobTitle: "", salary: "", startMonth: "1", startYear: "2025", endMonth: "", endYear: "", isCurrent: false, description: "" }]);
+  };
+
+  const removeExperienceItem = (index: number) => {
+    if (experiences.length > 1) {
+      setExperiences(experiences.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleCertificateUpload = async (index: number, file: File) => {
+    try {
+      setUploadingIndex(index);
+      const { uploadUrl, publicUrl } = await getPresignedUploadUrl(file.name, file.type, "certificates");
+      
+      const uploadRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": file.type
+        },
+        body: file
+      });
+
+      if (!uploadRes.ok) throw new Error("Upload failed");
+
+      setExperiences(experiences.map((exp, i) => i === index ? { ...exp, certificateUrl: publicUrl, certificateFilename: file.name } : exp));
+      toast({
+        title: "Certificate Uploaded! 📄",
+        description: `Successfully uploaded ${file.name}.`,
+        variant: "success"
+      });
+    } catch (err: any) {
+      toast({
+        title: "Upload Failed",
+        description: err.message || "Failed to upload experience certificate.",
+        variant: "destructive"
+      });
+    } finally {
+      setUploadingIndex(null);
+    }
+  };
 
   const handleNext = () => {
     if (step === 1) {
@@ -267,6 +377,31 @@ export default function OnboardingPage() {
         // Save Seeker Skills
         if (selectedSkills.length > 0) {
           await saveSeekerSkills(authUserId, selectedSkills);
+        }
+
+        // Save Seeker Experience Timeline
+        if (!isFresher && experiences.length > 0) {
+          const expRows = experiences
+            .filter(exp => exp.companyName.trim() && exp.jobTitle.trim())
+            .map(exp => ({
+              seeker_id: authUserId,
+              company_name: exp.companyName.trim(),
+              job_title: exp.jobTitle.trim(),
+              salary: exp.salary ? parseInt(exp.salary) : null,
+              start_month: parseInt(exp.startMonth) || 1,
+              start_year: parseInt(exp.startYear) || 2025,
+              end_month: exp.isCurrent ? null : (parseInt(exp.endMonth) || null),
+              end_year: exp.isCurrent ? null : (parseInt(exp.endYear) || null),
+              is_current: exp.isCurrent,
+              description: exp.description.trim() || null,
+              certificate_url: exp.certificateUrl || null,
+              certificate_filename: exp.certificateFilename || null,
+            }));
+
+          if (expRows.length > 0) {
+            const { error: expErr } = await supabase.from("seeker_experience").insert(expRows);
+            if (expErr) console.error("Failed to save experience timeline:", expErr.message);
+          }
         }
       } else if (role === "employer") {
         // Update Company Profile
@@ -590,12 +725,30 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {/* STEP 3 (Seeker): Education & Experience */}
+          {/* STEP 3 (Seeker): Education & Experience Timeline */}
           {step === 3 && role === "seeker" && (
-            <div className="space-y-5 animate-in fade-in duration-200">
+            <div className="space-y-6 animate-in fade-in duration-200">
               <div className="border-b border-gray-50 pb-2">
                 <span className="text-xs font-bold text-brand-600 uppercase tracking-wider">Step 3 of {totalSteps}</span>
-                <h3 className="text-lg font-bold font-display text-gray-900">Experience & Education</h3>
+                <h3 className="text-lg font-bold font-display text-gray-900">Education & Working Timeline</h3>
+              </div>
+
+              {/* Highest Education */}
+              <div>
+                <label htmlFor="education" className="block text-xs font-bold text-gray-650 mb-1.5 flex items-center gap-1">
+                  <GraduationCap className="h-4.5 w-4.5 text-brand-600" />
+                  Highest Education Level *
+                </label>
+                <select
+                  id="education"
+                  value={educationLevel}
+                  onChange={(e) => setEducationLevel(e.target.value)}
+                  className="block w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-800 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 text-xs bg-white font-semibold"
+                >
+                  {EDUCATION_LEVELS.map((level) => (
+                    <option key={level} value={level}>{level}</option>
+                  ))}
+                </select>
               </div>
 
               {/* Fresher vs Experience Toggles */}
@@ -608,97 +761,277 @@ export default function OnboardingPage() {
                       setIsFresher(true);
                       setExperienceYears("0");
                     }}
-                    className={`p-4 border-2 rounded-2xl text-center font-bold text-xs transition-all ${
+                    className={`p-4 border-2 rounded-2xl text-center font-bold text-xs transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
                       isFresher 
-                        ? "border-brand-600 bg-brand-50/20 text-brand-700" 
-                        : "border-gray-200 text-gray-600 hover:border-brand-200"
+                        ? "border-brand-600 bg-brand-50/20 text-brand-700 shadow-sm" 
+                        : "border-gray-200 text-gray-500 hover:border-brand-200 hover:bg-gray-50/30"
                     }`}
                   >
-                    🌱 Fresher (No Experience)
+                    <span className="text-xl">🌱</span>
+                    <span>Fresher (No Experience)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsFresher(false)}
-                    className={`p-4 border-2 rounded-2xl text-center font-bold text-xs transition-all ${
+                    className={`p-4 border-2 rounded-2xl text-center font-bold text-xs transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
                       !isFresher 
-                        ? "border-brand-600 bg-brand-50/20 text-brand-700" 
-                        : "border-gray-200 text-gray-600 hover:border-brand-200"
+                        ? "border-brand-600 bg-brand-50/20 text-brand-700 shadow-sm" 
+                        : "border-gray-200 text-gray-500 hover:border-brand-200 hover:bg-gray-50/30"
                     }`}
                   >
-                    💼 Experienced (1+ Years)
+                    <span className="text-xl">💼</span>
+                    <span>Experienced (1+ Years)</span>
                   </button>
                 </div>
               </div>
 
-              {/* Job experience details */}
+              {/* Working Timeline Builder */}
               {!isFresher && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50/50 p-4 border border-gray-150 rounded-2xl animate-in slide-in-from-top-2 duration-150">
-                  <div>
-                    <label htmlFor="expYears" className="block text-xs font-bold text-gray-650 mb-1">
-                      Total Experience (Years)
+                <div className="space-y-6">
+                  <div className="flex justify-between items-center border-b border-gray-100 pb-2">
+                    <label className="block text-xs font-bold text-gray-650 flex items-center gap-1">
+                      <Briefcase className="h-4.5 w-4.5 text-brand-600" />
+                      Build Your Working Timeline
                     </label>
-                    <input
-                      id="expYears"
-                      type="number"
-                      min="1"
-                      value={experienceYears}
-                      onChange={(e) => setExperienceYears(e.target.value)}
-                      placeholder="e.g. 2"
-                      className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold"
-                    />
+                    <span className="text-[10px] text-gray-400 font-semibold">Start with your first/previous job</span>
                   </div>
-                  <div>
-                    <label htmlFor="lastJob" className="block text-xs font-bold text-gray-650 mb-1">
-                      Last Job / Current Job Title
-                    </label>
-                    <input
-                      id="lastJob"
-                      type="text"
-                      value={lastJobTitle}
-                      onChange={(e) => setLastJobTitle(e.target.value)}
-                      placeholder="e.g. Telecaller, Delivery Partner"
-                      className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold"
-                    />
-                  </div>
+
+                  {experiences.map((exp, idx) => (
+                    <div key={idx} className="relative bg-gray-50/50 border border-gray-150 rounded-2xl p-5 space-y-4">
+                      {/* Card Header */}
+                      <div className="flex justify-between items-center">
+                        <span className="text-[11px] font-extrabold text-brand-700 bg-brand-50 border border-brand-100 px-2.5 py-0.5 rounded-lg">
+                          Job #{idx + 1} Details
+                        </span>
+                        {experiences.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeExperienceItem(idx)}
+                            className="text-gray-400 hover:text-red-650 transition-colors p-1"
+                            title="Remove this job"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {/* Company Name */}
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 mb-1">Company / Employer Name</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Zomato, Kirana Shop, TCS"
+                            value={exp.companyName}
+                            onChange={(e) => {
+                              const next = [...experiences];
+                              next[idx].companyName = e.target.value;
+                              setExperiences(next);
+                            }}
+                            className="block w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold"
+                          />
+                        </div>
+
+                        {/* Job Title */}
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 mb-1">Job Title / Role</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Delivery Partner, Telecaller"
+                            value={exp.jobTitle}
+                            onChange={(e) => {
+                              const next = [...experiences];
+                              next[idx].jobTitle = e.target.value;
+                              setExperiences(next);
+                              if (idx === experiences.length - 1) {
+                                setLastJobTitle(e.target.value);
+                              }
+                            }}
+                            className="block w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold"
+                          />
+                        </div>
+
+                        {/* Salary (Monthly) */}
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 mb-1 flex items-center gap-0.5">
+                            <DollarSign className="h-3 w-3 text-gray-400" />
+                            Monthly Salary (INR)
+                          </label>
+                          <input
+                            type="number"
+                            placeholder="e.g. 15000"
+                            value={exp.salary}
+                            onChange={(e) => {
+                              const next = [...experiences];
+                              next[idx].salary = e.target.value;
+                              setExperiences(next);
+                              if (idx === experiences.length - 1) {
+                                setCurrentSalary(e.target.value);
+                              }
+                            }}
+                            className="block w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold"
+                          />
+                        </div>
+
+                        {/* Experience Certificate */}
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-500 mb-1 flex items-center justify-between">
+                            <span>Experience Letter (Optional)</span>
+                            <span className="text-[9px] text-brand-650 font-bold">📄 PDF / Image</span>
+                          </label>
+                          {exp.certificateUrl ? (
+                            <div className="flex items-center justify-between bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 text-xs">
+                              <span className="truncate text-emerald-800 font-bold max-w-[150px]">{exp.certificateFilename}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...experiences];
+                                  delete next[idx].certificateUrl;
+                                  delete next[idx].certificateFilename;
+                                  setExperiences(next);
+                                }}
+                                className="text-emerald-700 hover:text-emerald-900 font-bold text-[10px]"
+                              >
+                                Clear
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="relative">
+                              <input
+                                type="file"
+                                accept=".pdf,image/*"
+                                disabled={uploadingIndex !== null}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) handleCertificateUpload(idx, file);
+                                }}
+                                className="hidden"
+                                id={`cert-file-${idx}`}
+                              />
+                              <label
+                                htmlFor={`cert-file-${idx}`}
+                                className="flex items-center justify-center gap-1.5 w-full px-3 py-2 bg-white border border-gray-200 hover:border-brand-300 rounded-xl text-xs text-gray-650 font-bold cursor-pointer transition-colors"
+                              >
+                                {uploadingIndex === idx ? (
+                                  <div className="h-4 w-4 border-2 border-brand-600 border-t-transparent rounded-full animate-spin"></div>
+                                ) : (
+                                  <Upload className="h-3.5 w-3.5 text-gray-400" />
+                                )}
+                                <span>Upload Certificate</span>
+                              </label>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Timeline Date Range */}
+                        <div className="col-span-1 sm:col-span-2 grid grid-cols-2 gap-3 bg-white p-3.5 border border-gray-150 rounded-xl">
+                          <div>
+                            <label className="block text-[9px] font-bold text-gray-400 uppercase mb-1">Start Date</label>
+                            <div className="flex gap-1.5">
+                              <select
+                                value={exp.startMonth}
+                                onChange={(e) => {
+                                  const next = [...experiences];
+                                  next[idx].startMonth = e.target.value;
+                                  setExperiences(next);
+                                }}
+                                className="flex-1 bg-white border border-gray-200 rounded-lg py-1.5 text-[11px] font-bold text-gray-800"
+                              >
+                                {Array.from({ length: 12 }).map((_, m) => (
+                                  <option key={m + 1} value={m + 1}>{m + 1}</option>
+                                ))}
+                              </select>
+                              <select
+                                value={exp.startYear}
+                                onChange={(e) => {
+                                  const next = [...experiences];
+                                  next[idx].startYear = e.target.value;
+                                  setExperiences(next);
+                                }}
+                                className="flex-1 bg-white border border-gray-200 rounded-lg py-1.5 text-[11px] font-bold text-gray-800"
+                              >
+                                {Array.from({ length: 26 }).map((_, y) => {
+                                  const yr = 2026 - y;
+                                  return <option key={yr} value={yr}>{yr}</option>;
+                                })}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[9px] font-bold text-gray-400 uppercase mb-1 flex justify-between items-center">
+                              <span>End Date</span>
+                              <label className="flex items-center gap-1 cursor-pointer font-normal text-brand-600 text-[9px] lowercase">
+                                <input
+                                  type="checkbox"
+                                  checked={exp.isCurrent}
+                                  onChange={(e) => {
+                                    const next = [...experiences];
+                                    next[idx].isCurrent = e.target.checked;
+                                    setExperiences(next);
+                                  }}
+                                  className="rounded border-gray-300 text-brand-600 h-2.5 w-2.5"
+                                />
+                                <span>Current</span>
+                              </label>
+                            </label>
+                            
+                            {!exp.isCurrent ? (
+                              <div className="flex gap-1.5">
+                                <select
+                                  value={exp.endMonth}
+                                  onChange={(e) => {
+                                    const next = [...experiences];
+                                    next[idx].endMonth = e.target.value;
+                                    setExperiences(next);
+                                  }}
+                                  className="flex-1 bg-white border border-gray-200 rounded-lg py-1.5 text-[11px] font-bold text-gray-800"
+                                >
+                                  <option value="">Month</option>
+                                  {Array.from({ length: 12 }).map((_, m) => (
+                                    <option key={m + 1} value={m + 1}>{m + 1}</option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={exp.endYear}
+                                  onChange={(e) => {
+                                    const next = [...experiences];
+                                    next[idx].endYear = e.target.value;
+                                    setExperiences(next);
+                                  }}
+                                  className="flex-1 bg-white border border-gray-200 rounded-lg py-1.5 text-[11px] font-bold text-gray-800"
+                                >
+                                  <option value="">Year</option>
+                                  {Array.from({ length: 26 }).map((_, y) => {
+                                    const yr = 2026 - y;
+                                    return <option key={yr} value={yr}>{yr}</option>;
+                                  })}
+                                </select>
+                              </div>
+                            ) : (
+                              <div className="bg-emerald-50 border border-emerald-100 rounded-lg py-1 px-3 text-[11px] font-bold text-emerald-800 text-center h-8 flex items-center justify-center">
+                                Currently Working Here
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={addExperienceItem}
+                    className="w-full py-3 border-2 border-dashed border-gray-200 hover:border-brand-300 rounded-2xl text-xs text-brand-700 font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Add Another Work History / Job</span>
+                  </button>
                 </div>
               )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {/* Highest Education */}
-                <div>
-                  <label htmlFor="education" className="block text-xs font-bold text-gray-650 mb-1.5 flex items-center gap-1">
-                    <GraduationCap className="h-4 w-4 text-gray-400" />
-                    Highest Education Level
-                  </label>
-                  <select
-                    id="education"
-                    value={educationLevel}
-                    onChange={(e) => setEducationLevel(e.target.value)}
-                    className="block w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-850 focus:outline-hidden focus:ring-2 focus:ring-brand-50/20 text-xs bg-white font-semibold"
-                  >
-                    {EDUCATION_LEVELS.map((level) => (
-                      <option key={level} value={level}>{level}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Current Salary (Experienced only) */}
-                {!isFresher && (
-                  <div>
-                    <label htmlFor="currSal" className="block text-xs font-bold text-gray-650 mb-1.5">
-                      Current Monthly Salary (Optional)
-                    </label>
-                    <input
-                      id="currSal"
-                      type="number"
-                      value={currentSalary}
-                      onChange={(e) => setCurrentSalary(e.target.value)}
-                      placeholder="e.g. ₹15,000"
-                      className="block w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-405 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 text-xs font-semibold"
-                    />
-                  </div>
-                )}
-              </div>
 
               <div className="flex justify-between pt-4 border-t border-gray-50">
                 <button
@@ -916,32 +1249,86 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {/* Skills Checkboxes */}
-              <div>
-                <label className="block text-xs font-bold text-gray-650 mb-2 flex items-center gap-1">
-                  <Smile className="h-4 w-4 text-brand-650 animate-bounce" />
-                  Select your skills / tools (Instantly syncs to profile)
+              {/* Skills Selector with Category Tabs and Search */}
+              <div className="space-y-4">
+                <label className="block text-xs font-bold text-gray-650 flex items-center gap-1.5 justify-between">
+                  <span className="flex items-center gap-1">
+                    <Smile className="h-4 w-4 text-brand-650" />
+                    Select Your Key Skills (Select multiple)
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">{selectedSkills.length} Selected</span>
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-gray-50/50 p-4 border border-gray-150 rounded-2xl max-h-48 overflow-y-auto">
-                  {allSkills.slice(0, 15).map((sk) => {
-                    const isChecked = selectedSkills.includes(sk.id);
-                    return (
-                      <label key={sk.id} className={`flex items-center gap-2 cursor-pointer p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                        isChecked 
-                          ? "bg-brand-600 text-white border-brand-600 shadow-xs" 
-                          : "bg-white text-gray-650 border-gray-200 hover:bg-gray-50"
-                      }`}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleSkillToggle(sk.id)}
-                          className="sr-only"
-                        />
-                        <span>{isChecked ? "✓" : "+"}</span>
-                        <span className="truncate">{sk.name}</span>
-                      </label>
-                    );
-                  })}
+
+                {/* Search Input */}
+                <div className="relative rounded-xl shadow-xs">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <SearchIcon className="h-4 w-4 text-gray-400" />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Search skills (e.g. Tally, Excel, Cooking, Java)..."
+                    value={skillsSearch}
+                    onChange={(e) => setSkillsSearch(e.target.value)}
+                    className="block w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+
+                {/* Category Horizontal scroll tabs */}
+                <div className="flex gap-1.5 overflow-x-auto pb-2 scrollbar-thin select-none">
+                  {Object.keys(CATEGORY_LABELS).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedSkillCategory(cat)}
+                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                        selectedSkillCategory === cat
+                          ? "bg-brand-600 text-white border-brand-600 shadow-xs"
+                          : "bg-white text-gray-500 border-gray-200 hover:border-brand-200"
+                      }`}
+                    >
+                      {CATEGORY_LABELS[cat]}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Filtered Grid list */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-gray-50/50 p-4 border border-gray-150 rounded-2xl max-h-48 overflow-y-auto">
+                  {allSkills.filter(sk => {
+                    const matchesCategory = selectedSkillCategory === "all" || sk.category === selectedSkillCategory;
+                    const matchesSearch = sk.name.toLowerCase().includes(skillsSearch.toLowerCase());
+                    return matchesCategory && matchesSearch;
+                  }).length > 0 ? (
+                    allSkills.filter(sk => {
+                      const matchesCategory = selectedSkillCategory === "all" || sk.category === selectedSkillCategory;
+                      const matchesSearch = sk.name.toLowerCase().includes(skillsSearch.toLowerCase());
+                      return matchesCategory && matchesSearch;
+                    }).map((sk) => {
+                      const isChecked = selectedSkills.includes(sk.id);
+                      return (
+                        <label
+                          key={sk.id}
+                          className={`flex items-center gap-1.5 cursor-pointer p-2 rounded-xl border text-[11px] font-bold transition-all truncate select-none ${
+                            isChecked
+                              ? "bg-brand-600 text-white border-brand-600 shadow-xs"
+                              : "bg-white text-gray-650 border-gray-200 hover:bg-brand-100/50 hover:border-brand-300"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleSkillToggle(sk.id)}
+                            className="sr-only"
+                          />
+                          <span className="shrink-0">{isChecked ? "✓" : "+"}</span>
+                          <span className="truncate">{sk.name}</span>
+                        </label>
+                      );
+                    })
+                  ) : (
+                    <div className="col-span-full py-6 text-center text-gray-400 text-[11px] font-bold">
+                      No matching skills found. Try searching another term!
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -977,5 +1364,20 @@ export default function OnboardingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <ReactSuspense fallback={
+      <div className="flex-1 flex items-center justify-center bg-surface py-24">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="h-10 w-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-gray-500 font-medium">Loading onboarding...</p>
+        </div>
+      </div>
+    }>
+      <OnboardingContent />
+    </ReactSuspense>
   );
 }

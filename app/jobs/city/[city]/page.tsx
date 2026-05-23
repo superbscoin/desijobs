@@ -52,7 +52,7 @@ export default async function CityJobsPage({ params, searchParams }: CityJobsPag
   const citySlug = city.startsWith("in-") ? city.substring(3) : city;
   const supabase = createClient();
 
-  // Load the city record
+  // Load the parent city record
   const { data: cityRecord } = await supabase
     .from("cities")
     .select("*")
@@ -63,13 +63,23 @@ export default async function CityJobsPage({ params, searchParams }: CityJobsPag
     notFound();
   }
 
+  // Load all child/neighborhood cities under this parent (e.g. matching 'slug = citySlug' or 'slug LIKE %-citySlug')
+  const { data: associatedCities } = await supabase
+    .from("cities")
+    .select("id")
+    .or(`slug.eq.${citySlug},slug.like.%-${citySlug}`);
+
+  const cityIds = associatedCities && associatedCities.length > 0
+    ? associatedCities.map((c) => c.id)
+    : [cityRecord.id];
+
   const meta = getCityJobsMetadata(cityRecord.name);
   const page = sParams.page ? parseInt(sParams.page) : 1;
   const limit = 15;
 
-  // Fetch jobs for this city
+  // Fetch jobs for this city using cityIds array
   const { data: jobs, count } = await getJobs({
-    cityId: cityRecord.id,
+    cityIds,
     page,
     limit,
   });
@@ -86,6 +96,8 @@ export default async function CityJobsPage({ params, searchParams }: CityJobsPag
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
       <Navbar />
       <main className="flex-1 bg-surface py-8">
         <div className="container mx-auto px-4 max-w-7xl">

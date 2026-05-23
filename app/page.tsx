@@ -25,11 +25,24 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const supabase = createClient();
 
-  // Fetch all cities in parallel for typeahead autocomplete
-  const { data: dbAllCities } = await supabase
-    .from("cities")
-    .select("*")
-    .order("name");
+  // Fetch session and all cities in parallel
+  const [sessionRes, citiesRes] = await Promise.all([
+    supabase.auth.getSession(),
+    supabase.from("cities").select("*").order("name")
+  ]);
+
+  const session = sessionRes.data.session;
+  const dbAllCities = citiesRes.data;
+  let userType: string | null = null;
+
+  if (session?.user) {
+    const { data: userData } = await supabase
+      .from("users")
+      .select("user_type")
+      .eq("id", session.user.id)
+      .single();
+    userType = userData?.user_type || null;
+  }
 
   const allCities = dbAllCities || [];
 
@@ -288,10 +301,26 @@ export default async function HomePage() {
                 </div>
                 <div className="pt-2">
                   <Link
-                    href="/register"
+                    href={
+                      !session
+                        ? "/register"
+                        : userType === "seeker"
+                        ? "/seeker/dashboard"
+                        : userType === "employer"
+                        ? "/employer/dashboard"
+                        : "/admin/dashboard"
+                    }
                     className="bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-5 rounded-xl text-xs inline-flex items-center gap-1.5 transition-all shadow-sm shadow-brand-500/5"
                   >
-                    <span>Register as Seeker</span>
+                    <span>
+                      {!session
+                        ? "Register as Seeker"
+                        : userType === "seeker"
+                        ? "Go to Candidate Dashboard"
+                        : userType === "employer"
+                        ? "Manage Candidates"
+                        : "Admin Dashboard"}
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -308,10 +337,26 @@ export default async function HomePage() {
                 </div>
                 <div className="pt-2">
                   <Link
-                    href="/post-job"
+                    href={
+                      !session
+                        ? "/post-job"
+                        : userType === "employer"
+                        ? "/employer/dashboard"
+                        : userType === "seeker"
+                        ? "/jobs"
+                        : "/admin/dashboard"
+                    }
                     className="bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-5 rounded-xl text-xs inline-flex items-center gap-1.5 transition-all shadow-sm"
                   >
-                    <span>Post Free Job Ad</span>
+                    <span>
+                      {!session
+                        ? "Post Free Job Ad"
+                        : userType === "employer"
+                        ? "Go to Recruiter Dashboard"
+                        : userType === "seeker"
+                        ? "Search All Live Jobs"
+                        : "Admin Dashboard"}
+                    </span>
                     <PlusCircle className="h-4 w-4" />
                   </Link>
                 </div>

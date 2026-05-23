@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { User } from "@supabase/supabase-js";
-import { Search, Briefcase, User as UserIcon, Menu, X, Zap, LogOut, ShieldAlert } from "lucide-react";
+import { Search, Briefcase, User as UserIcon, Menu, X, Zap, LogOut, ShieldAlert, Users } from "lucide-react";
 import { useToast } from "@/components/ui/toaster";
 
 export default function Navbar() {
@@ -31,6 +31,16 @@ export default function Navbar() {
           .eq("id", currentUser.id)
           .single();
         setUserType(data?.user_type || null);
+
+        // Update last_active timestamp
+        try {
+          await supabase
+            .from("users")
+            .update({ last_active: new Date().toISOString() })
+            .eq("id", currentUser.id);
+        } catch (e) {
+          console.error("Error updating last_active:", e);
+        }
       }
     };
     checkUser();
@@ -44,6 +54,16 @@ export default function Navbar() {
           .eq("id", session.user.id)
           .single();
         setUserType(data?.user_type || null);
+
+        // Update last_active timestamp
+        try {
+          await supabase
+            .from("users")
+            .update({ last_active: new Date().toISOString() })
+            .eq("id", session.user.id);
+        } catch (e) {
+          console.error("Error updating last_active on state change:", e);
+        }
       } else {
         setUserType(null);
       }
@@ -128,30 +148,121 @@ export default function Navbar() {
 
           {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-8">
-            <Link
-              href="/jobs"
-              className={`text-sm font-medium transition-colors hover:text-brand-600 ${
-                pathname.startsWith("/jobs") ? "text-brand-600 font-semibold" : "text-gray-600"
-              }`}
-            >
-              Find Jobs
-            </Link>
-            <Link
-              href="/post-job"
-              className={`text-sm font-medium transition-colors hover:text-brand-600 ${
-                pathname.startsWith("/post-job") ? "text-brand-600 font-semibold" : "text-gray-600"
-              }`}
-            >
-              Post a Job
-            </Link>
-            <Link
-              href="/companies"
-              className={`text-sm font-medium transition-colors hover:text-brand-600 ${
-                pathname.startsWith("/companies") ? "text-brand-600 font-semibold" : "text-gray-600"
-              }`}
-            >
-              Companies
-            </Link>
+            {!user && (
+              <>
+                <Link
+                  href="/jobs"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/jobs") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Find Jobs
+                </Link>
+                <Link
+                  href="/companies"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/companies") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Companies
+                </Link>
+              </>
+            )}
+
+            {user && userType === "seeker" && (
+              <>
+                <Link
+                  href="/jobs"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname === "/jobs" ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Find Jobs
+                </Link>
+                <Link
+                  href="/seeker/saved-jobs"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/seeker/saved-jobs") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Saved Jobs
+                </Link>
+                <Link
+                  href="/seeker/dashboard"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname === "/seeker/dashboard" ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Applied Jobs
+                </Link>
+                <Link
+                  href="/seeker/profile"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/seeker/profile") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Seeker Profile
+                </Link>
+              </>
+            )}
+
+            {user && userType === "employer" && (
+              <>
+                <Link
+                  href="/post-job"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/post-job") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Post a Job
+                </Link>
+                <Link
+                  href="/employer/dashboard"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname === "/employer/dashboard" ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  My Posted Jobs
+                </Link>
+                <Link
+                  href="/employer/settings"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/employer/settings") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Company Profile
+                </Link>
+                <Link
+                  href="/employer/dashboard"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/employer/applicants") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Applicants
+                </Link>
+              </>
+            )}
+
+            {user && userType === "admin" && (
+              <>
+                <Link
+                  href="/admin/dashboard"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/admin/dashboard") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  Admin Dashboard
+                </Link>
+                <Link
+                  href="/jobs"
+                  className={`text-sm font-medium transition-colors hover:text-brand-600 ${
+                    pathname.startsWith("/jobs") ? "text-brand-600 font-semibold" : "text-gray-600"
+                  }`}
+                >
+                  All Jobs
+                </Link>
+              </>
+            )}
           </nav>
 
           {/* Actions Menu */}
@@ -241,30 +352,121 @@ export default function Navbar() {
             className="absolute top-[60px] left-0 right-0 bg-white border-b border-gray-100 shadow-xl p-6 flex flex-col gap-4 animate-in slide-in-from-top"
             onClick={(e) => e.stopPropagation()}
           >
-            <Link
-              href="/jobs"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
-            >
-              <Briefcase className="h-5 w-5 text-gray-400" />
-              Find Jobs
-            </Link>
-            <Link
-              href="/post-job"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
-            >
-              <Zap className="h-5 w-5 text-gray-400" />
-              Post a Job
-            </Link>
-            <Link
-              href="/companies"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
-            >
-              <Search className="h-5 w-5 text-gray-400" />
-              Companies
-            </Link>
+            {!user && (
+              <>
+                <Link
+                  href="/jobs"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Briefcase className="h-5 w-5 text-gray-400" />
+                  Find Jobs
+                </Link>
+                <Link
+                  href="/companies"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Search className="h-5 w-5 text-gray-400" />
+                  Companies
+                </Link>
+              </>
+            )}
+
+            {user && userType === "seeker" && (
+              <>
+                <Link
+                  href="/jobs"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Briefcase className="h-5 w-5 text-gray-400" />
+                  Find Jobs
+                </Link>
+                <Link
+                  href="/seeker/saved-jobs"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Zap className="h-5 w-5 text-gray-400" />
+                  Saved Jobs
+                </Link>
+                <Link
+                  href="/seeker/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Briefcase className="h-5 w-5 text-gray-400" />
+                  Applied Jobs
+                </Link>
+                <Link
+                  href="/seeker/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <UserIcon className="h-5 w-5 text-gray-400" />
+                  Seeker Profile
+                </Link>
+              </>
+            )}
+
+            {user && userType === "employer" && (
+              <>
+                <Link
+                  href="/post-job"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Zap className="h-5 w-5 text-gray-400" />
+                  Post a Job
+                </Link>
+                <Link
+                  href="/employer/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Briefcase className="h-5 w-5 text-gray-400" />
+                  My Posted Jobs
+                </Link>
+                <Link
+                  href="/employer/settings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <UserIcon className="h-5 w-5 text-gray-400" />
+                  Company Profile
+                </Link>
+                <Link
+                  href="/employer/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Users className="h-5 w-5 text-gray-400" />
+                  Applicants
+                </Link>
+              </>
+            )}
+
+            {user && userType === "admin" && (
+              <>
+                <Link
+                  href="/admin/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Briefcase className="h-5 w-5 text-gray-400" />
+                  Admin Dashboard
+                </Link>
+                <Link
+                  href="/jobs"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 py-2 text-base font-medium text-gray-900 border-b border-gray-50 hover:text-brand-600"
+                >
+                  <Briefcase className="h-5 w-5 text-gray-400" />
+                  All Jobs
+                </Link>
+              </>
+            )}
 
             {user ? (
               <div className="flex flex-col gap-2 pt-2">

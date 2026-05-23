@@ -29,7 +29,7 @@ interface PresignedUrlResponse {
 export async function getPresignedUploadUrl(
   filename: string,
   contentType: string,
-  folder: "resumes" | "logos" = "resumes"
+  folder: "resumes" | "logos" | "certificates" = "resumes"
 ): Promise<PresignedUrlResponse> {
   const supabase = createClient();
   const { data: { session } } = await supabase.auth.getSession();
@@ -48,6 +48,11 @@ export async function getPresignedUploadUrl(
     const allowed = ["jpg", "jpeg", "png", "webp"];
     if (!fileExt || !allowed.includes(fileExt)) {
       throw new Error("Invalid logo image format. Allowed formats: JPG, JPEG, PNG, WEBP.");
+    }
+  } else if (folder === "certificates") {
+    const allowed = ["pdf", "jpg", "jpeg", "png"];
+    if (!fileExt || !allowed.includes(fileExt)) {
+      throw new Error("Invalid certificate file format. Allowed formats: PDF, JPG, JPEG, PNG.");
     }
   }
 

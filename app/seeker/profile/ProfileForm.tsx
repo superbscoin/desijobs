@@ -10,7 +10,7 @@ import {
   deleteSeekerEducation, 
   saveSeekerSkills 
 } from "@/lib/actions/seeker";
-import { Building, Calendar, Plus, Trash2, CheckCircle, FileText, User, Briefcase, GraduationCap, Code, ArrowLeft, Save, AlertTriangle } from "lucide-react";
+import { Building, Calendar, Plus, Trash2, CheckCircle, FileText, User, Briefcase, GraduationCap, Code, ArrowLeft, Save, AlertTriangle, Upload } from "lucide-react";
 import Link from "next/link";
 import { deleteAccount } from "@/lib/actions/account";
 
@@ -70,6 +70,10 @@ export default function ProfileForm({
   const [expEndYear, setExpEndYear] = useState<number | null>(null);
   const [expIsCurrent, setExpIsCurrent] = useState(false);
   const [expDesc, setExpDesc] = useState("");
+  const [expSalary, setExpSalary] = useState("");
+  const [expCertificateUrl, setExpCertificateUrl] = useState("");
+  const [expCertificateFilename, setExpCertificateFilename] = useState("");
+  const [uploadingExpIndex, setUploadingExpIndex] = useState(false);
 
   // Education Form State
   const [showEduForm, setShowEduForm] = useState(false);
@@ -153,6 +157,9 @@ export default function ProfileForm({
         endYear: expEndYear ? Number(expEndYear) : null,
         isCurrent: expIsCurrent,
         description: expDesc,
+        salary: expSalary ? parseInt(expSalary) : null,
+        certificateUrl: expCertificateUrl || null,
+        certificateFilename: expCertificateFilename || null,
       });
 
       setExperienceList([newExp, ...experienceList]);
@@ -163,6 +170,9 @@ export default function ProfileForm({
       setExpTitle("");
       setExpDesc("");
       setExpIsCurrent(false);
+      setExpSalary("");
+      setExpCertificateUrl("");
+      setExpCertificateFilename("");
       
       toast({ title: "Work Experience Added! 💼", variant: "success" });
     } catch (err: any) {
@@ -826,6 +836,79 @@ export default function ProfileForm({
                     />
                     <span className="text-xs font-bold text-gray-700">This is my current company</span>
                   </label>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Monthly Salary (INR)</label>
+                  <input
+                    type="number"
+                    value={expSalary}
+                    onChange={(e) => setExpSalary(e.target.value)}
+                    placeholder="e.g. 18000"
+                    className="block w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 text-xs font-semibold text-gray-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Experience Certificate (PDF/Image)</label>
+                  {expCertificateUrl ? (
+                    <div className="flex items-center justify-between bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 text-xs">
+                      <span className="truncate text-emerald-800 font-bold max-w-[120px]">{expCertificateFilename}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExpCertificateUrl("");
+                          setExpCertificateFilename("");
+                        }}
+                        className="text-emerald-700 hover:text-emerald-900 font-bold text-[10px]"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        disabled={uploadingExpIndex}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            setUploadingExpIndex(true);
+                            const { getPresignedUploadUrl } = await import("@/lib/r2/upload");
+                            const { uploadUrl, publicUrl } = await getPresignedUploadUrl(file.name, file.type, "certificates");
+                            const uploadRes = await fetch(uploadUrl, {
+                              method: "PUT",
+                              headers: { "Content-Type": file.type },
+                              body: file
+                            });
+                            if (!uploadRes.ok) throw new Error("Upload failed");
+                            setExpCertificateUrl(publicUrl);
+                            setExpCertificateFilename(file.name);
+                            toast({ title: "Certificate Uploaded! 📄", description: file.name, variant: "success" });
+                          } catch (err: any) {
+                            toast({ title: "Upload Failed", description: err.message, variant: "destructive" });
+                          } finally {
+                            setUploadingExpIndex(false);
+                          }
+                        }}
+                        className="hidden"
+                        id="exp-cert-file"
+                      />
+                      <label
+                        htmlFor="exp-cert-file"
+                        className="flex items-center justify-center gap-1.5 w-full px-3 py-2.5 bg-white border border-gray-200 hover:border-brand-300 rounded-xl text-xs text-gray-650 font-bold cursor-pointer transition-colors"
+                      >
+                        {uploadingExpIndex ? (
+                          <div className="h-4 w-4 border-2 border-brand-600 border-t-transparent rounded-full animate-spin"></div>
+                        ) : (
+                          <Upload className="h-4 w-4 text-gray-400" />
+                        )}
+                        <span>Upload PDF or Image</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 <div className="col-span-1 sm:col-span-2">
