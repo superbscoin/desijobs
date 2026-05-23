@@ -65,23 +65,38 @@ export default async function HomePage() {
 
   const jobsList = dbJobs || [];
 
-  // Fetch total job counts (approximate helper)
+  // Fetch total job counts (exact count)
   const { count: activeJobsCount } = await supabase
     .from("jobs")
-    .select("*", { count: "estimated", head: true })
+    .select("*", { count: "exact", head: true })
     .eq("status", "active");
 
   const { count: companiesCount } = await supabase
     .from("companies")
-    .select("*", { count: "estimated", head: true });
+    .select("*", { count: "exact", head: true });
+
+  // Fetch active jobs industries to calculate counts in memory
+  const { data: activeJobsIndustries } = await supabase
+    .from("jobs")
+    .select("industry_id")
+    .eq("status", "active");
+
+  const industryCountMap: Record<number, number> = {};
+  if (activeJobsIndustries) {
+    activeJobsIndustries.forEach((j) => {
+      if (j.industry_id) {
+        industryCountMap[j.industry_id] = (industryCountMap[j.industry_id] || 0) + 1;
+      }
+    });
+  }
 
   const popularIndustries = [
-    { name: "Telecalling & BPO", icon: "📞", slug: "telecalling-bpo", count: "1,200+ Vacancies" },
-    { name: "Delivery Partner", icon: "🛵", slug: "delivery-partner", count: "850+ Vacancies" },
-    { name: "Driver / Logistics", icon: "🚗", slug: "driver-logistics", count: "400+ Vacancies" },
-    { name: "Office Assistant", icon: "💼", slug: "office-assistant", count: "950+ Vacancies" },
-    { name: "Manufacturing / ITI", icon: "⚙️", slug: "manufacturing-iti", count: "650+ Vacancies" },
-    { name: "Sales & Field Agent", icon: "📈", slug: "sales-field-agent", count: "1,100+ Vacancies" },
+    { id: 1, name: "BPO & Customer Care", icon: "📞", slug: "bpo-call-centre" },
+    { id: 16, name: "Logistics & Delivery", icon: "🛵", slug: "logistics-supply-chain" },
+    { id: 11, name: "Retail & E-commerce", icon: "🛍️", slug: "retail-ecommerce" },
+    { id: 3, name: "IT & Software Dev", icon: "💻", slug: "it-software" },
+    { id: 8, name: "Healthcare & Hospital", icon: "🏥", slug: "healthcare-hospital" },
+    { id: 5, name: "Banking & Finance", icon: "📊", slug: "banking-finance" },
   ];
 
   return (
@@ -198,17 +213,21 @@ export default async function HomePage() {
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-              {popularIndustries.map((ind) => (
-                <Link
-                  href={`/jobs?query=${encodeURIComponent(ind.name.split(" ")[0])}`}
-                  key={ind.slug}
-                  className="group bg-white border border-gray-200/50 hover:border-brand-200 p-5 rounded-2xl text-center hover:bg-brand-50/10 shadow-xs hover:shadow-md hover:shadow-brand-500/5 transition-all cursor-pointer"
-                >
-                  <span className="text-3xl block mb-3 filter drop-shadow-xs group-hover:scale-110 transition-transform duration-200">{ind.icon}</span>
-                  <h4 className="font-extrabold text-xs text-gray-800 leading-snug font-display group-hover:text-brand-600 transition-colors">{ind.name}</h4>
-                  <span className="block text-[9px] text-gray-400 font-bold mt-1.5">{ind.count}</span>
-                </Link>
-              ))}
+              {popularIndustries.map((ind) => {
+                const count = industryCountMap[ind.id] || 0;
+                const countText = `${count} ${count === 1 ? "Vacancy" : "Vacancies"}`;
+                return (
+                  <Link
+                    href={`/jobs?industry=${ind.id}`}
+                    key={ind.slug}
+                    className="group bg-white border border-gray-200/50 hover:border-brand-200 p-5 rounded-2xl text-center hover:bg-brand-50/10 shadow-xs hover:shadow-md hover:shadow-brand-500/5 transition-all cursor-pointer"
+                  >
+                    <span className="text-3xl block mb-3 filter drop-shadow-xs group-hover:scale-110 transition-transform duration-200">{ind.icon}</span>
+                    <h4 className="font-extrabold text-xs text-gray-800 leading-snug font-display group-hover:text-brand-600 transition-colors">{ind.name}</h4>
+                    <span className="block text-[9px] text-gray-400 font-bold mt-1.5">{countText}</span>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </section>
